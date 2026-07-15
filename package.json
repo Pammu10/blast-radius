@@ -1,0 +1,19 @@
+{
+  "name": "blast-radius",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "vitest run",
+    "build": "pnpm --filter @blast/client build",
+    "dev:server": "pnpm --filter @blast/server dev",
+    "dev:client": "pnpm --filter @blast/client dev",
+    "start": "pnpm --filter @blast/server start"
+  },
+  "devDependencies": {
+    "@types/node": "^22.5.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.4",
+    "vitest": "^2.1.9"
+  }
+}
