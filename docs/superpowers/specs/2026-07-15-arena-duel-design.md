@@ -32,8 +32,9 @@ Store packaging are separate follow-up phases with their own specs.
 - **Movement:** 8-directional, velocity-based with light acceleration/friction.
   Keyboard (WASD/arrows) on desktop; virtual joystick on touch — touch controls are v1,
   not an afterthought, because of the Play Store goal.
-- **Combat:** aim with mouse (or second thumb region on touch); projectiles travel in a
-  straight line at fixed speed, ~3 shots/sec cooldown. Fired with local muzzle-flash
+- **Combat:** on desktop, aim with the mouse and fire with click/hold; on touch, a right
+  virtual stick aims, and pushing it past ~60% deflection fires (twin-stick convention).
+  Projectiles travel in a straight line at fixed speed, ~3 shots/sec cooldown. Fired with local muzzle-flash
   prediction, but hits are decided only by the server.
 - **Health & rounds:** 3 HP, 1 damage per hit. Death ends the round; players reset to
   opposite corners after a 2s countdown. First to 5 round wins takes the match; the room
