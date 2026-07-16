@@ -914,14 +914,19 @@ describe('sim determinism', () => {
     expect(playThrough(600)).toBe(playThrough(600));
   });
 
-  it('null inputs are equivalent to a held nullInput for state evolution', () => {
+  it('absent inputs match a held no-op input for state evolution', () => {
+    // A no-op input must hold the player's current aim: nullInput()'s
+    // aimAngle of 0 would stomp player 1's spawn aim of PI.
     let a = createInitialState();
     let b = createInitialState();
     beginCountdown(a);
     beginCountdown(b);
     for (let t = 0; t < 120; t++) {
       a = step(a, [null, null]);
-      b = step(b, [nullInput(), nullInput()]);
+      b = step(b, [
+        { ...nullInput(), aimAngle: b.players[0].aimAngle },
+        { ...nullInput(), aimAngle: b.players[1].aimAngle },
+      ]);
     }
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
