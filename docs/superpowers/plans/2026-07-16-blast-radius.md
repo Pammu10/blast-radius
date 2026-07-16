@@ -1892,7 +1892,7 @@ git commit -m "feat(server): rule-based bot playing through the input pipeline"
 ```ts
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import type { AddressInfo } from 'node:net';
+import { connect as netConnect, type AddressInfo } from 'node:net';
 import { createApp } from './app';
 import type { ServerMsg } from '@blast/shared';
 
@@ -1951,12 +1951,16 @@ describe('app', () => {
     a.send(JSON.stringify({ t: 'create_room', vsBot: false }));
     const created = await nextMsg(a, (m) => m.t === 'room_created');
     if (created.t !== 'room_created') return;
+    // Arm the creator's waiter BEFORE the join: the server sends
+    // opponent_joined to A before joined reaches B, and ws drops
+    // messages that arrive with no listener attached.
+    const opponentJoined = nextMsg(a, (m) => m.t === 'opponent_joined');
     const b = await connect();
     b.send(JSON.stringify({ t: 'join_room', code: created.code.toLowerCase() }));
     const joined = await nextMsg(b, (m) => m.t === 'joined');
     if (joined.t !== 'joined') return;
     expect(joined.playerId).toBe(1);
-    await nextMsg(a, (m) => m.t === 'opponent_joined');
+    await opponentJoined;
     a.close();
     b.close();
   });
@@ -1975,6 +1979,21 @@ describe('app', () => {
     ws.send('garbage{{{');
     expect(await closed).toBe(4000);
   });
+
+  it('rejects sibling-dir path-traversal request targets with 403', async () => {
+    // Absolute-form targets keep leading ".." through normalize(), so
+    // "dist/../dist-evil" escapes a bare startsWith(CLIENT_DIST) check.
+    const response = await new Promise<string>((resolve, reject) => {
+      const sock = netConnect(port, '127.0.0.1', () => {
+        sock.write('GET http://evil/../../../dist-evil/secret.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n');
+      });
+      let buf = '';
+      sock.on('data', (d) => { buf += String(d); });
+      sock.on('end', () => resolve(buf));
+      sock.on('error', reject);
+    });
+    expect(response.startsWith('HTTP/1.1 403')).toBe(true);
+  });
 });
 ```
 
@@ -1989,7 +2008,7 @@ Expected: FAIL — cannot resolve `./app`.
 ```ts
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { parseClientMsg, type PlayerId, type ServerMsg } from '@blast/shared';
@@ -2093,7 +2112,9 @@ async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<vo
   const url = (req.url ?? '/').split('?')[0];
   const rel = normalize(url === '/' ? '/index.html' : url);
   const path = join(CLIENT_DIST, rel);
-  if (!path.startsWith(CLIENT_DIST)) {
+  // Segment-aware boundary check: a bare startsWith(CLIENT_DIST) would let
+  // non-origin-form request targets escape into sibling dirs (dist-evil/).
+  if (path !== CLIENT_DIST && !path.startsWith(CLIENT_DIST + sep)) {
     res.writeHead(403).end();
     return;
   }
