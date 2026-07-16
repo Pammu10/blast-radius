@@ -4,6 +4,7 @@ export const TICK_RATE = 30;
 export const TICK_MS = 1000 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2;
 export const MAX_CATCHUP_TICKS = 5;
+export const INPUT_QUEUE_CAP = 4; // server-side per-player input queue depth
 
 export const ARENA_W = 1600;
 export const ARENA_H = 900;

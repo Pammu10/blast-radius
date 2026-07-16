@@ -240,6 +240,7 @@ export const TICK_RATE = 30;
 export const TICK_MS = 1000 / TICK_RATE;
 export const SNAPSHOT_EVERY = 2;
 export const MAX_CATCHUP_TICKS = 5;
+export const INPUT_QUEUE_CAP = 4; // server-side per-player input queue depth
 
 export const ARENA_W = 1600;
 export const ARENA_H = 900;
@@ -1302,6 +1303,20 @@ describe('Room lifecycle', () => {
     expect(c1.msgs.some((m) => m.t === 'opponent_left')).toBe(true);
   });
 
+  it('a new player filling a vacated slot gets a fresh session', () => {
+    const { room, p0 } = fullRoom();
+    room.handleMessage(0, { t: 'input', inputs: [cmd(50)] });
+    room.tick();
+    room.removePlayer(0);
+    const replacement = room.addPlayer(new FakeConn());
+    expect(replacement?.playerId).toBe(0);
+    expect(replacement?.token).not.toBe(p0.token);
+    // The newcomer's low seq numbers must not be rejected as stale.
+    room.handleMessage(0, { t: 'input', inputs: [cmd(1)] });
+    room.tick();
+    expect(room.lastProcessedSeqFor(0)).toBe(1);
+  });
+
   it('rematch from match_over resets and restarts once both agree', () => {
     const { room } = fullRoom();
     room.state.phase = 'match_over';
@@ -1337,7 +1352,7 @@ Expected: FAIL — cannot resolve `./room`.
 ```ts
 import { randomUUID } from 'node:crypto';
 import {
-  MAX_CATCHUP_TICKS, SNAPSHOT_EVERY, TICK_MS,
+  INPUT_QUEUE_CAP, MAX_CATCHUP_TICKS, SNAPSHOT_EVERY, TICK_MS,
   beginCountdown, cloneState, createInitialState, nullInput, step,
   type ClientMsg, type GameState, type InputCommand, type PlayerId,
   type ServerMsg, type TickInputs,
@@ -1346,8 +1361,6 @@ import {
 export interface PlayerConn {
   send(msg: ServerMsg): void;
 }
-
-const MAX_QUEUE = 4;
 
 export class Room {
   readonly code: string;
@@ -1375,6 +1388,13 @@ export class Room {
     if (slot === null) return null;
     this.conns[slot] = conn;
     this.isBot[slot] = false;
+    // A vacated slot may hold a departed player's session: mint a fresh
+    // token and reset seq/queue state so the newcomer's inputs are accepted.
+    this.tokens[slot] = randomUUID();
+    this.queues[slot] = [];
+    this.lastReceivedSeq[slot] = 0;
+    this.lastProcessedSeq[slot] = 0;
+    this.lastConsumed[slot] = nullInput();
     this.emptySince = null;
     const other = this.conns[slot === 0 ? 1 : 0];
     if (other) other.send({ t: 'opponent_joined' });
@@ -1422,7 +1442,7 @@ export class Room {
     const inputs: TickInputs = [null, null];
     for (const id of [0, 1] as const) {
       const q = this.queues[id];
-      while (q.length > MAX_QUEUE) q.shift();
+      while (q.length > INPUT_QUEUE_CAP) q.shift();
       const cmd = q.shift() ?? this.lastConsumed[id];
       this.lastConsumed[id] = cmd;
       if (cmd.seq > this.lastProcessedSeq[id]) this.lastProcessedSeq[id] = cmd.seq;
