@@ -68,6 +68,7 @@ export class Game {
     this.recent = [];
     this.sentAt.clear();
     this.banner = null;
+    this.lastHp = [state.players[0].hp, state.players[1].hp];
   }
 
   handleServerMsg(msg: ServerMsg): void {

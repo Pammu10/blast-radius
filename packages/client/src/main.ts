@@ -62,6 +62,10 @@ function handleMsg(msg: ServerMsg): void {
       el('menu-error').textContent = msg.message;
       showScreen('menu');
       break;
+    case 'rejoined':
+      game?.resync(msg.state, msg.playerId);
+      showScreen('game');
+      break;
     default:
       break;
   }
@@ -81,12 +85,27 @@ function ensureConnected(then: () => void): void {
 }
 
 net.onMessage = handleMsg;
+
+let rejoinTimer: ReturnType<typeof setTimeout> | null = null;
+
+function tryRejoin(): void {
+  const saved = sessionStorage.getItem('rejoin');
+  if (!saved || !game) return;
+  const { code, token } = JSON.parse(saved) as { code: string; token: string };
+  game.setBanner('Reconnecting…');
+  net.onOpen = () => {
+    connected = true;
+    net.send({ t: 'rejoin', code, token });
+  };
+  net.connect(WS_URL);
+}
+
 net.onClose = () => {
   connected = false;
-  // A raw socket close (e.g. the server process died) delivers no
-  // opponent_left message, so surface the drop here. Task 16 upgrades this
-  // to an auto-rejoin flow.
-  game?.setBanner('Disconnected — reconnecting…');
+  if (game) {
+    if (rejoinTimer) clearTimeout(rejoinTimer);
+    rejoinTimer = setTimeout(tryRejoin, 2000);
+  }
 };
 
 el('btn-create').addEventListener('click', () => {

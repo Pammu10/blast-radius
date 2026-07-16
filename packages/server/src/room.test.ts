@@ -149,3 +149,61 @@ describe('Room lifecycle', () => {
     expect(room.state.tick).toBeLessThan(20);
   });
 });
+
+import { TICK_RATE } from '@blast/shared';
+
+describe('Room reconnect', () => {
+  function activeRoom() {
+    const ctx = fullRoom();
+    for (let i = 0; i < COUNTDOWN_TICKS; i++) ctx.room.tick();
+    expect(ctx.room.state.phase).toBe('playing');
+    return ctx;
+  }
+
+  it('pauses the sim when a player disconnects mid-match', () => {
+    const { room } = activeRoom();
+    const tickBefore = room.state.tick;
+    room.removePlayer(1);
+    for (let i = 0; i < 10; i++) room.tick();
+    expect(room.state.tick).toBe(tickBefore);
+  });
+
+  it('rejoin by token resumes the same match', () => {
+    const { room, p1 } = activeRoom();
+    room.state.roundWins = [2, 1];
+    room.removePlayer(1);
+    const back = new FakeConn();
+    const id = room.rejoin(p1.token, back);
+    expect(id).toBe(1);
+    expect(back.msgs.some((m) => m.t === 'rejoined' && m.state.roundWins[0] === 2)).toBe(true);
+    const tickBefore = room.state.tick;
+    for (let i = 0; i < 5; i++) room.tick();
+    expect(room.state.tick).toBe(tickBefore + 5);
+  });
+
+  it('rejects a bad token or an occupied slot', () => {
+    const { room, p1 } = activeRoom();
+    expect(room.rejoin('wrong-token', new FakeConn())).toBeNull();
+    room.removePlayer(1);
+    room.rejoin(p1.token, new FakeConn());
+    expect(room.rejoin(p1.token, new FakeConn())).toBeNull();
+  });
+
+  it('forfeits to the remaining player after 30 seconds paused', () => {
+    const { room, c0 } = activeRoom();
+    room.removePlayer(1);
+    for (let i = 0; i < 30 * TICK_RATE + 1; i++) room.tick();
+    expect(room.state.phase).toBe('match_over');
+    expect(room.state.winner).toBe(0);
+    expect(c0.msgs.some((m) => m.t === 'match_over' && m.winner === 0)).toBe(true);
+  });
+
+  it('does not pause when leaving outside a match', () => {
+    const { room } = fullRoom(); // countdown started but let's end it
+    room.state.phase = 'match_over';
+    room.removePlayer(1);
+    const t = room.state.tick;
+    room.tick();
+    expect(room.state.tick).toBe(t + 1);
+  });
+});

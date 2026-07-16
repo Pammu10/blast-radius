@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
-  INPUT_QUEUE_CAP, MAX_CATCHUP_TICKS, SNAPSHOT_EVERY, TICK_MS,
+  INPUT_QUEUE_CAP, MAX_CATCHUP_TICKS, SNAPSHOT_EVERY, TICK_MS, TICK_RATE,
   beginCountdown, cloneState, createInitialState, nullInput, step,
   type ClientMsg, type GameState, type InputCommand, type PlayerId,
   type ServerMsg, type TickInputs,
 } from '@blast/shared';
 import { Bot } from './bot';
+
+const FORFEIT_TICKS = 30 * TICK_RATE;
 
 export interface PlayerConn {
   send(msg: ServerMsg): void;
@@ -27,6 +29,8 @@ export class Room {
   private timer: ReturnType<typeof setInterval> | null = null;
   private acc = 0;
   private lastTime = 0;
+  private paused = false;
+  private pausedTicks = 0;
 
   constructor(code: string, opts: { vsBot?: boolean } = {}) {
     this.code = code;
@@ -51,6 +55,8 @@ export class Room {
     this.lastProcessedSeq[slot] = 0;
     this.lastConsumed[slot] = nullInput();
     this.emptySince = null;
+    this.paused = false;
+    this.pausedTicks = 0;
     const other = this.conns[slot === 0 ? 1 : 0];
     if (other) other.send({ t: 'opponent_joined' });
     this.maybeStart();
@@ -58,10 +64,17 @@ export class Room {
   }
 
   removePlayer(id: PlayerId): void {
-    if (this.conns[id] === null) return;
+    if (this.conns[id] === null || this.isBot[id]) return;
     this.conns[id] = null;
     const other = this.conns[id === 0 ? 1 : 0];
     if (other) other.send({ t: 'opponent_left' });
+    const midMatch = this.state.phase === 'countdown'
+      || this.state.phase === 'playing'
+      || this.state.phase === 'round_over';
+    if (midMatch && other) {
+      this.paused = true;
+      this.pausedTicks = 0;
+    }
     if (!this.hasHumans()) this.emptySince = Date.now();
   }
 
@@ -94,6 +107,11 @@ export class Room {
 
   /** One deterministic simulation step. The real-time loop and tests both call this. */
   tick(): void {
+    if (this.paused) {
+      this.pausedTicks += 1;
+      if (this.pausedTicks >= FORFEIT_TICKS) this.forfeit();
+      return;
+    }
     const inputs: TickInputs = [null, null];
     for (const id of [0, 1] as const) {
       const q = this.queues[id];
@@ -140,6 +158,29 @@ export class Room {
 
   lastProcessedSeqFor(id: PlayerId): number {
     return this.lastProcessedSeq[id];
+  }
+
+  rejoin(token: string, conn: PlayerConn): PlayerId | null {
+    const idx = this.tokens.indexOf(token);
+    if (idx === -1) return null;
+    const id = idx as PlayerId;
+    if (this.conns[id] !== null) return null;
+    this.conns[id] = conn;
+    this.emptySince = null;
+    this.paused = false;
+    this.pausedTicks = 0;
+    conn.send({ t: 'rejoined', playerId: id, state: cloneState(this.state) });
+    const other = this.conns[id === 0 ? 1 : 0];
+    if (other) other.send({ t: 'opponent_joined' });
+    return id;
+  }
+
+  private forfeit(): void {
+    this.paused = false;
+    const remaining = this.conns[0] !== null ? 0 : this.conns[1] !== null ? 1 : null;
+    this.state.phase = 'match_over';
+    this.state.winner = remaining;
+    if (remaining !== null) this.broadcast({ t: 'match_over', winner: remaining });
   }
 
   protected maybeStart(): void {

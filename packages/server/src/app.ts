@@ -62,9 +62,17 @@ export function createApp(): { server: Server; lobby: Lobby; shutdown(): void } 
           send({ t: 'joined', code: room.code, playerId: joined.playerId, token: joined.token });
           break;
         }
-        case 'rejoin':
-          send({ t: 'error', message: 'Rejoin not supported yet' });
+        case 'rejoin': {
+          if (session) return;
+          const room = lobby.get(msg.code);
+          const playerId = room?.rejoin(msg.token, conn);
+          if (!room || playerId === null || playerId === undefined) {
+            send({ t: 'error', message: 'Cannot rejoin' });
+            return;
+          }
+          session = { room, playerId };
           break;
+        }
         default:
           session?.room.handleMessage(session.playerId, msg);
       }
