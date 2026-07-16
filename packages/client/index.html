@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Blast Radius</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="menu" class="screen">
+    <h1>BLAST RADIUS</h1>
+    <button id="btn-create">Create Room</button>
+    <button id="btn-practice">Practice vs Bot</button>
+    <div class="join-row">
+      <input id="join-code" placeholder="TIGER-MANGO" autocapitalize="characters" autocomplete="off">
+      <button id="btn-join">Join</button>
+    </div>
+    <p id="menu-error" class="error"></p>
+  </div>
+  <div id="lobby" class="screen hidden">
+    <h2>Room code</h2>
+    <div id="room-code" class="code"></div>
+    <p>Share this code with your opponent. The match starts when they join.</p>
+  </div>
+  <div id="game" class="screen hidden">
+    <canvas id="canvas"></canvas>
+    <div id="banner" class="hidden"></div>
+  </div>
+  <div id="rematch" class="screen hidden">
+    <h2 id="result"></h2>
+    <button id="btn-rematch">Rematch</button>
+    <button id="btn-menu">Back to Menu</button>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
