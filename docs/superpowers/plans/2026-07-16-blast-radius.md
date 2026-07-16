@@ -2530,6 +2530,30 @@ describe('Predictor', () => {
     expect(p.renderOffset).toEqual({ x: 0, y: 0 });
     expect(p.renderPos()).toEqual({ x: 1200, y: 100 });
   });
+
+  it('measures the correction from the prediction, not a still-decaying offset', () => {
+    const init = playingState();
+    const p = new Predictor(0, init);
+    for (const c of [cmd(1), cmd(2), cmd(3)]) p.applyLocalInput(c);
+    // First snapshot diverges, arming a non-zero render offset.
+    const s1 = serverSim(init, [cmd(1, false), cmd(2, false), cmd(3, false)]);
+    s1.players[0].vel = { x: 0, y: 0 };
+    p.onSnapshot(s1, [3, 0]);
+    expect(Math.hypot(p.renderOffset.x, p.renderOffset.y)).toBeGreaterThan(1);
+    // Second snapshot agrees exactly with the current prediction. Even though a
+    // render offset is still decaying, there is no real disagreement, so the
+    // correction must read ~0 (measuring rendered-vs-server would report the offset).
+    const renderBefore = p.renderPos();
+    const predicted = { ...p.state.players[0].pos };
+    const s2 = cloneState(s1);
+    s2.players[0].pos = { ...predicted };
+    p.onSnapshot(s2, [3, 0]);
+    expect(p.lastCorrection).toBeLessThan(0.5);
+    // ...and the rendered position must not pop: the mid-glide offset is preserved,
+    // not snapped to zero just because this snapshot's raw correction was tiny.
+    expect(p.renderPos().x).toBeCloseTo(renderBefore.x, 6);
+    expect(p.renderPos().y).toBeCloseTo(renderBefore.y, 6);
+  });
 });
 ```
 
@@ -2570,20 +2594,32 @@ export class Predictor {
     const acked = lastProcessedSeq[this.playerId];
     this.pending = this.pending.filter((c) => c.seq > acked);
 
-    const before = this.renderPos();
+    // Where we were drawing (predicted + any decaying offset) and where the
+    // prediction actually sat, captured before we overwrite this.state.
+    const renderedBefore = this.renderPos();
+    const predictedBefore = this.state.players[this.playerId].pos;
+
     let s = cloneState(serverState);
     for (const cmd of this.pending) s = this.stepWith(s, cmd);
     this.state = s;
 
     const after = this.state.players[this.playerId].pos;
-    const ex = before.x - after.x;
-    const ey = before.y - after.y;
-    this.lastCorrection = Math.hypot(ex, ey);
-    if (this.lastCorrection > DEADBAND && this.lastCorrection < SNAP_THRESHOLD) {
-      this.renderOffset = { x: ex, y: ey };
-    } else {
+    // The snap/glide decision uses the RAW correction (predicted-vs-authoritative),
+    // never the accumulated visual error — otherwise a residual offset could pull
+    // a genuine teleport under the snap threshold and make a respawn glide.
+    this.lastCorrection = Math.hypot(predictedBefore.x - after.x, predictedBefore.y - after.y);
+    if (this.lastCorrection >= SNAP_THRESHOLD) {
+      // Teleport/respawn: draw exactly at the authoritative spot, no glide.
       this.renderOffset = { x: 0, y: 0 };
+      return;
     }
+    // Glide: keep the rendered position continuous, then decay toward truth. The
+    // deadband applies to the visual gap left to close (which includes any still-
+    // decaying offset), not the raw correction — so a tiny fresh correction never
+    // pops a mid-glide offset back to zero.
+    const ox = renderedBefore.x - after.x;
+    const oy = renderedBefore.y - after.y;
+    this.renderOffset = Math.hypot(ox, oy) < DEADBAND ? { x: 0, y: 0 } : { x: ox, y: oy };
   }
 
   decayOffset(dtSec: number): void {
