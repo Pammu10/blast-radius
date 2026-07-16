@@ -1567,10 +1567,18 @@ describe('Lobby', () => {
   });
 
   it('does not reap occupied or recently-emptied rooms', () => {
-    const room = lobby.createRoom();
-    room.stop();
+    const recent = lobby.createRoom();
+    recent.stop();
+    const occupied = lobby.createRoom();
+    occupied.stop();
+    occupied.addPlayer({ send() {} });
     lobby.reap(Date.now() + 60_000);
-    expect(lobby.get(room.code)).toBeDefined();
+    expect(lobby.get(recent.code)).toBeDefined();
+    expect(lobby.get(occupied.code)).toBeDefined();
+    // No matter how much time passes, an occupied room is never reaped.
+    lobby.reap(Number.MAX_SAFE_INTEGER);
+    expect(lobby.get(occupied.code)).toBeDefined();
+    occupied.removePlayer(0); // let afterEach reap it
   });
 });
 ```
