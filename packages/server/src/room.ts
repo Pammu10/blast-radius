@@ -5,6 +5,7 @@ import {
   type ClientMsg, type GameState, type InputCommand, type PlayerId,
   type ServerMsg, type TickInputs,
 } from '@blast/shared';
+import { Bot } from './bot';
 
 export interface PlayerConn {
   send(msg: ServerMsg): void;
@@ -27,8 +28,14 @@ export class Room {
   private acc = 0;
   private lastTime = 0;
 
-  constructor(code: string) {
+  constructor(code: string, opts: { vsBot?: boolean } = {}) {
     this.code = code;
+    if (opts.vsBot) {
+      // Deferred import shape: Bot imports Room's types only, so this is cycle-safe.
+      // Random per-room seed: otherwise every bot match plays out identically.
+      this.conns[1] = new Bot(this, 1, (Math.random() * 2 ** 32) >>> 0);
+      this.isBot[1] = true;
+    }
   }
 
   addPlayer(conn: PlayerConn): { playerId: PlayerId; token: string } | null {

@@ -18,14 +18,14 @@ export class Lobby {
     return this.rooms.size;
   }
 
-  createRoom(): Room {
+  createRoom(vsBot = false): Room {
     let code = `${pick()}-${pick()}`;
     for (let attempt = 0; this.rooms.has(code); attempt++) {
       code = attempt < 20
         ? `${pick()}-${pick()}`
         : `${pick()}-${pick()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     }
-    const room = new Room(code);
+    const room = new Room(code, { vsBot });
     this.rooms.set(code, room);
     room.start();
     return room;

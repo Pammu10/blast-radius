@@ -1834,7 +1834,8 @@ In `packages/server/src/room.ts`, replace the constructor with:
     this.code = code;
     if (opts.vsBot) {
       // Deferred import shape: Bot imports Room's types only, so this is cycle-safe.
-      this.conns[1] = new Bot(this, 1);
+      // Random per-room seed: otherwise every bot match plays out identically.
+      this.conns[1] = new Bot(this, 1, (Math.random() * 2 ** 32) >>> 0);
       this.isBot[1] = true;
     }
   }
