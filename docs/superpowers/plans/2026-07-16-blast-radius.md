@@ -630,10 +630,13 @@ describe('step: projectiles', () => {
   });
 
   it('cannot fire again until the cooldown expires', () => {
-    let s = step(playingState(), [cmd({ fire: true }), null]);
-    s = run(s, [cmd({ fire: true }), null], FIRE_COOLDOWN_TICKS - 1);
+    // Aim up: the column above spawn is obstacle-free, so the first shot
+    // outlives the cooldown window (a rightward shot hits OBSTACLES[2]).
+    const up = cmd({ fire: true, aimAngle: -Math.PI / 2 });
+    let s = step(playingState(), [up, null]);
+    s = run(s, [up, null], FIRE_COOLDOWN_TICKS - 1);
     expect(s.projectiles.length).toBe(1);
-    s = step(s, [cmd({ fire: true }), null]);
+    s = step(s, [up, null]);
     expect(s.projectiles.length).toBe(2);
   });
 
@@ -698,6 +701,23 @@ describe('step: damage and rounds', () => {
     const s = shoot(s0);
     expect(s.phase).toBe('match_over');
     expect(s.winner).toBe(0);
+  });
+
+  it('a same-tick mutual trade scores exactly one round', () => {
+    const s0 = playingState();
+    s0.players[0].hp = 1;
+    s0.players[1].hp = 1;
+    s0.players[0].pos = { x: 700, y: 80 }; // open lane above the top obstacle
+    s0.players[1].pos = { x: 800, y: 80 };
+    let s = step(s0, [
+      cmd({ fire: true, aimAngle: 0 }),
+      cmd({ fire: true, aimAngle: Math.PI }),
+    ]);
+    s = run(s, [null, null], 5);
+    expect(s.roundWins[0] + s.roundWins[1]).toBe(1);
+    expect(s.players[0].alive !== s.players[1].alive).toBe(true);
+    expect(s.phase).toBe('round_over');
+    expect(s.projectiles).toHaveLength(0);
   });
 
   it('dead players do not move or fire', () => {
@@ -767,6 +787,9 @@ function fireProjectile(s: GameState, p: PlayerState): void {
 function stepProjectiles(s: GameState): void {
   const surviving: Projectile[] = [];
   for (const proj of s.projectiles) {
+    // A kill ends the round mid-tick: the earliest-fired projectile wins a
+    // same-tick trade, and every later shot is discarded below.
+    if (s.phase !== 'playing') break;
     proj.pos.x += proj.vel.x * DT;
     proj.pos.y += proj.vel.y * DT;
     if (proj.pos.x < 0 || proj.pos.x > ARENA_W || proj.pos.y < 0 || proj.pos.y > ARENA_H) continue;
@@ -778,9 +801,8 @@ function stepProjectiles(s: GameState): void {
       continue;
     }
     surviving.push(proj);
-    if (s.phase !== 'playing') break; // a kill froze the round; drop remaining shots via reset
   }
-  s.projectiles = surviving;
+  s.projectiles = s.phase === 'playing' ? surviving : [];
 }
 
 function damage(s: GameState, victim: PlayerId): void {
@@ -831,7 +853,7 @@ export function hasLineOfSight(a: Vec2, b: Vec2): boolean {
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm vitest run packages/shared/src/sim.test.ts`
-Expected: all pass (18 tests).
+Expected: all pass (19 tests).
 
 - [ ] **Step 5: Commit**
 
