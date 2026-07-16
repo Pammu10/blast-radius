@@ -2839,11 +2839,16 @@ export class Controls {
   private aimStick: Stick | null = null;
   private lastAim = 0;
   private toWorld: (x: number, y: number) => Vec2 = (x, y) => ({ x, y });
+  private listeners: AbortController | null = null;
 
   attach(el: HTMLElement, toWorld: (clientX: number, clientY: number) => Vec2): void {
+    this.detach();
     this.toWorld = toWorld;
-    window.addEventListener('keydown', (e) => this.keys.add(e.code));
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    const ctrl = new AbortController();
+    this.listeners = ctrl;
+    const opts = { signal: ctrl.signal };
+    window.addEventListener('keydown', (e) => this.keys.add(e.code), opts);
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code), opts);
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') {
         this.usingTouch = true;
@@ -2858,7 +2863,7 @@ export class Controls {
         this.mouseDown = true;
         this.mouse = { x: e.clientX, y: e.clientY };
       }
-    });
+    }, opts);
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') {
         if (this.moveStick?.pointerId === e.pointerId) this.moveStick.cur = { x: e.clientX, y: e.clientY };
@@ -2866,15 +2871,21 @@ export class Controls {
       } else {
         this.mouse = { x: e.clientX, y: e.clientY };
       }
-    });
+    }, opts);
     const release = (e: PointerEvent) => {
       if (this.moveStick?.pointerId === e.pointerId) this.moveStick = null;
       if (this.aimStick?.pointerId === e.pointerId) this.aimStick = null;
       if (e.pointerType !== 'touch') this.mouseDown = false;
     };
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('pointerup', release, opts);
+    window.addEventListener('pointercancel', release, opts);
+    el.addEventListener('contextmenu', (e) => e.preventDefault(), opts);
+  }
+
+  /** Remove every listener attach() registered. Safe to call when not attached. */
+  detach(): void {
+    this.listeners?.abort();
+    this.listeners = null;
   }
 
   sample(playerPos: Vec2): ControlSample {
@@ -2959,6 +2970,10 @@ export class Renderer {
 
   screenToWorld(clientX: number, clientY: number): Vec2 {
     const r = this.canvas.getBoundingClientRect();
+    // A hidden canvas (lobby/rematch screens) has a zero-size rect; dividing
+    // by it yields NaN, which would poison aimAngle and get the input message
+    // rejected by the server (closing the socket). Fall back to arena center.
+    if (r.width === 0 || r.height === 0) return { x: ARENA_W / 2, y: ARENA_H / 2 };
     return {
       x: ((clientX - r.left) / r.width) * ARENA_W,
       y: ((clientY - r.top) / r.height) * ARENA_H,
@@ -3195,6 +3210,7 @@ export class Game {
     this.running = false;
     cancelAnimationFrame(this.raf);
     window.removeEventListener('keydown', this.hotkeys);
+    this.controls.detach();
   }
 
   setBanner(text: string | null): void {
@@ -3330,7 +3346,7 @@ export class Game {
 
 Replace `packages/client/src/main.ts`:
 ```ts
-import type { GameState, PlayerId, ServerMsg } from '@blast/shared';
+import type { PlayerId, ServerMsg } from '@blast/shared';
 import { NetClient } from './net';
 import { Game } from './game';
 import { el, showScreen } from './screens';
@@ -3349,6 +3365,7 @@ function startGame(playerId: PlayerId): void {
   game = new Game(net, playerId, el('canvas') as HTMLCanvasElement);
   game.onPhase = (phase, state) => {
     if (phase === 'match_over' && state.winner !== null) {
+      if (!el('rematch').classList.contains('hidden')) return; // already shown
       const iWon = state.winner === playerId;
       el('result').textContent = iWon ? 'VICTORY' : 'DEFEAT';
       showScreen('rematch');
@@ -3414,6 +3431,10 @@ function ensureConnected(then: () => void): void {
 net.onMessage = handleMsg;
 net.onClose = () => {
   connected = false;
+  // A raw socket close (e.g. the server process died) delivers no
+  // opponent_left message, so surface the drop here. Task 16 upgrades this
+  // to an auto-rejoin flow.
+  game?.setBanner('Disconnected — reconnecting…');
 };
 
 el('btn-create').addEventListener('click', () => {

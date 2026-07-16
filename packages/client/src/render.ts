@@ -38,6 +38,10 @@ export class Renderer {
 
   screenToWorld(clientX: number, clientY: number): Vec2 {
     const r = this.canvas.getBoundingClientRect();
+    // A hidden canvas (lobby/rematch screens) has a zero-size rect; dividing
+    // by it yields NaN, which would poison aimAngle and get the input message
+    // rejected by the server (closing the socket). Fall back to arena center.
+    if (r.width === 0 || r.height === 0) return { x: ARENA_W / 2, y: ARENA_H / 2 };
     return {
       x: ((clientX - r.left) / r.width) * ARENA_W,
       y: ((clientY - r.top) / r.height) * ARENA_H,
