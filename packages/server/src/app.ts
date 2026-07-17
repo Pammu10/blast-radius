@@ -55,7 +55,10 @@ export function createApp(): { server: Server; lobby: Lobby; shutdown(): void } 
           const room = lobby.get(msg.code);
           const joined = room?.addPlayer(conn);
           if (!room || !joined) {
-            send({ t: 'error', message: 'Room not found or full' });
+            const message = room?.reservedForRejoin
+              ? 'Room is waiting for a disconnected player'
+              : 'Room not found or full';
+            send({ t: 'error', message });
             return;
           }
           session = { room, playerId: joined.playerId };

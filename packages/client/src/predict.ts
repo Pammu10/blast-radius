@@ -3,7 +3,7 @@ import {
   type GameState, type InputCommand, type PlayerId, type TickInputs, type Vec2,
 } from '@blast/shared';
 
-const CORRECTION_DECAY = 12;  // fraction/s: offset shrinks to ~0 in about 100 ms
+const CORRECTION_DECAY = 12;  // fraction/s: exponential decay, time constant ~83 ms (1/12 s)
 const SNAP_THRESHOLD = 300;   // px: bigger corrections are teleports, don't glide
 const DEADBAND = 0.5;         // px: corrections smaller than this are float noise
 

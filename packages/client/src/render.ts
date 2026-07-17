@@ -134,7 +134,7 @@ export class Renderer {
     ctx.fillStyle = '#e8edf2';
     ctx.font = 'bold 36px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText(`${hudState.roundWins[0]}  –  ${hudState.roundWins[1]}`, ARENA_W / 2, 48);
+    ctx.fillText(`${hudState.roundWins[0]}  -  ${hudState.roundWins[1]}`, ARENA_W / 2, 48);
     ctx.font = '16px system-ui';
     ctx.fillText(`first to ${ROUNDS_TO_WIN}`, ARENA_W / 2, 72);
 

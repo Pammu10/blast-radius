@@ -61,6 +61,14 @@ function handleMsg(msg: ServerMsg): void {
     case 'error':
       el('menu-error').textContent = msg.message;
       showScreen('menu');
+      // A failed rejoin (room forfeited/reaped) leaves a live Game behind:
+      // stop its RAF loop/listeners/sends and drop the now-invalid token.
+      // No-op for a plain menu error (e.g. bad join code), where no game exists yet.
+      if (game) {
+        game.stop();
+        game = null;
+        sessionStorage.removeItem('rejoin');
+      }
       break;
     case 'rejoined':
       game?.resync(msg.state, msg.playerId);

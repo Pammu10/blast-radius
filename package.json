@@ -2,6 +2,7 @@
   "name": "blast-radius",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@11.13.0",
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "vitest run",

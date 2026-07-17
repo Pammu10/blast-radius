@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { connect as netConnect, type AddressInfo } from 'node:net';
 import { createApp } from './app';
-import type { ServerMsg } from '@blast/shared';
+import { COUNTDOWN_TICKS, type ServerMsg } from '@blast/shared';
 
 let app: ReturnType<typeof createApp>;
 let port: number;
@@ -79,6 +79,34 @@ describe('app', () => {
     const err = await nextMsg(ws, (m) => m.t === 'error');
     expect(err.t).toBe('error');
     ws.close();
+  });
+
+  it('gives a specific error when a room is paused reserving a slot for rejoin', async () => {
+    const a = await connect();
+    a.send(JSON.stringify({ t: 'create_room', vsBot: false }));
+    const created = await nextMsg(a, (m) => m.t === 'room_created');
+    if (created.t !== 'room_created') throw new Error('unreachable');
+
+    const b = await connect();
+    b.send(JSON.stringify({ t: 'join_room', code: created.code }));
+    await nextMsg(b, (m) => m.t === 'joined');
+
+    // Drive the room to mid-match directly (avoids a real-time wait for
+    // the countdown) then simulate B disconnecting to reserve its slot.
+    const room = app.lobby.get(created.code)!;
+    for (let i = 0; i < COUNTDOWN_TICKS; i++) room.tick();
+    expect(room.state.phase).toBe('playing');
+    room.removePlayer(1);
+
+    const c = await connect();
+    c.send(JSON.stringify({ t: 'join_room', code: created.code }));
+    const err = await nextMsg(c, (m) => m.t === 'error');
+    if (err.t !== 'error') throw new Error('unreachable');
+    expect(err.message).toBe('Room is waiting for a disconnected player');
+
+    a.close();
+    b.close();
+    c.close();
   });
 
   it('closes the socket on malformed messages', async () => {

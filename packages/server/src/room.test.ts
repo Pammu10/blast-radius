@@ -205,6 +205,19 @@ describe('Room reconnect', () => {
     expect(c0.msgs.some((m) => m.t === 'match_over' && m.winner === 0)).toBe(true);
   });
 
+  it('rejoin clears stale pre-disconnect queued inputs', () => {
+    const { room, p1 } = activeRoom();
+    // Queued but never consumed before the disconnect: without a fix these
+    // replay on resume as a few ticks of ghost movement.
+    room.handleMessage(1, { t: 'input', inputs: [cmd(1, { buttons: { right: true } as never })] });
+    room.removePlayer(1);
+    const back = new FakeConn();
+    expect(room.rejoin(p1.token, back)).toBe(1);
+    const xBefore = room.state.players[1].pos.x;
+    room.tick();
+    expect(room.state.players[1].pos.x).toBe(xBefore);
+  });
+
   it('does not pause when leaving outside a match', () => {
     const { room } = fullRoom(); // countdown started but let's end it
     room.state.phase = 'match_over';

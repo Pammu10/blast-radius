@@ -33,6 +33,8 @@ export class Game {
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private debugVisible = false;
   private lastHp: [number, number] = [MAX_HP, MAX_HP];
+  /** True while the opponent is disconnected and the server-side sim is paused (up to the forfeit window). */
+  private opponentDisconnectPaused = false;
 
   constructor(private net: NetClient, private playerId: PlayerId, canvas: HTMLCanvasElement) {
     this.predictor = new Predictor(playerId, createInitialState());
@@ -69,11 +71,15 @@ export class Game {
     this.sentAt.clear();
     this.banner = null;
     this.lastHp = [state.players[0].hp, state.players[1].hp];
+    this.opponentDisconnectPaused = false;
   }
 
   handleServerMsg(msg: ServerMsg): void {
     switch (msg.t) {
       case 'snapshot': {
+        // A snapshot means the server is ticking again - covers rejoin
+        // resume and any other unpause path, not just opponent_joined.
+        this.opponentDisconnectPaused = false;
         this.predictor.onSnapshot(msg.state, msg.lastProcessedSeq);
         this.interp.push(msg.state, performance.now());
         this.lastSnapshotAt = performance.now();
@@ -101,9 +107,11 @@ export class Game {
         break;
       }
       case 'opponent_left':
+        this.opponentDisconnectPaused = true;
         this.setBanner('Opponent disconnected - waiting…');
         break;
       case 'opponent_joined':
+        this.opponentDisconnectPaused = false;
         this.setBanner(null);
         break;
       default:
@@ -138,6 +146,10 @@ export class Game {
   };
 
   private netTick(): void {
+    // Server-side sim is paused (opponent disconnected): don't sample, apply,
+    // record, or send anything until a snapshot or opponent_joined proves
+    // it's ticking again. Rendering keeps running via the RAF loop.
+    if (this.opponentDisconnectPaused) return;
     const sample = this.controls.sample(this.predictor.renderPos());
     this.seq += 1;
     const cmd: InputCommand = {

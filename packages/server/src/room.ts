@@ -47,7 +47,7 @@ export class Room {
     // token until forfeit fires. Only an in-progress round (playing/round_over)
     // carries state worth protecting; the pre-match countdown does not, so a
     // fresh join there is allowed to proceed normally.
-    if (this.paused && (this.state.phase === 'playing' || this.state.phase === 'round_over')) return null;
+    if (this.reservedForRejoin) return null;
     this.conns[slot] = conn;
     this.isBot[slot] = false;
     // A vacated slot may hold a departed player's session: mint a fresh
@@ -163,12 +163,20 @@ export class Room {
     return this.lastProcessedSeq[id];
   }
 
+  /** True while a mid-match disconnect has reserved a slot for that player's rejoin token. */
+  get reservedForRejoin(): boolean {
+    return this.paused && (this.state.phase === 'playing' || this.state.phase === 'round_over');
+  }
+
   rejoin(token: string, conn: PlayerConn): PlayerId | null {
     const idx = this.tokens.indexOf(token);
     if (idx === -1) return null;
     const id = idx as PlayerId;
     if (this.conns[id] !== null) return null;
     this.conns[id] = conn;
+    // Drop anything queued before the disconnect: those inputs are stale and
+    // would otherwise replay as a few ticks of ghost movement on resume.
+    this.queues[id] = [];
     this.emptySince = null;
     this.paused = false;
     this.pausedTicks = 0;
