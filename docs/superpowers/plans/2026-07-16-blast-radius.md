@@ -16,7 +16,7 @@
 - TypeScript strict mode everywhere; `moduleResolution: "bundler"`; extensionless relative imports.
 - Runtime dependencies: `ws` in server only. Shared and client have zero runtime deps.
 - Server tick rate **30 Hz** (`TICK_RATE = 30`); snapshots every **2nd tick** (`SNAPSHOT_EVERY = 2`); catch-up capped at **5 ticks** (`MAX_CATCHUP_TICKS = 5`); interpolation delay **100 ms**.
-- All gameplay numbers live in `packages/shared/src/constants.ts` — no magic numbers in server or client code.
+- All gameplay numbers live in `packages/shared/src/constants.ts` - no magic numbers in server or client code.
 - `packages/shared/src/sim.ts` stays pure: no `Date.now()`, no `Math.random()`, no DOM/Node APIs.
 - Arena is 1600×900 logical units; 3 HP; first to 5 rounds; 2 s countdowns.
 - Tests run with `pnpm vitest run <path>` from the repo root.
@@ -162,7 +162,7 @@ git commit -m "chore: pnpm monorepo scaffold with vitest"
 
 ---
 
-### Task 2: Shared — constants and game state
+### Task 2: Shared - constants and game state
 
 **Files:**
 - Create: `packages/shared/src/constants.ts`, `packages/shared/src/state.ts`, `packages/shared/src/index.ts`
@@ -228,7 +228,7 @@ describe('resetPlayersForRound', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/shared/src/state.test.ts`
-Expected: FAIL — cannot resolve `./state`.
+Expected: FAIL - cannot resolve `./state`.
 
 - [ ] **Step 3: Implement**
 
@@ -366,7 +366,7 @@ git commit -m "feat(shared): game state types, constants, initial state"
 
 ---
 
-### Task 3: Shared — inputs, movement, collision, phase machine
+### Task 3: Shared - inputs, movement, collision, phase machine
 
 **Files:**
 - Create: `packages/shared/src/input.ts`, `packages/shared/src/sim.ts`
@@ -375,7 +375,7 @@ git commit -m "feat(shared): game state types, constants, initial state"
 
 **Interfaces:**
 - Consumes: `GameState`, `cloneState`, `resetPlayersForRound`, constants (Task 2).
-- Produces: `Buttons`, `InputCommand { seq, tick, buttons, aimAngle, fire }`, `nullInput(): InputCommand`, `TickInputs = [InputCommand | null, InputCommand | null]`, `step(state: GameState, inputs: TickInputs): GameState` (pure — returns a new state), `beginCountdown(state: GameState): void` (mutates). Projectile behavior is added in Task 4; this task's `step` handles phases and movement only.
+- Produces: `Buttons`, `InputCommand { seq, tick, buttons, aimAngle, fire }`, `nullInput(): InputCommand`, `TickInputs = [InputCommand | null, InputCommand | null]`, `step(state: GameState, inputs: TickInputs): GameState` (pure - returns a new state), `beginCountdown(state: GameState): void` (mutates). Projectile behavior is added in Task 4; this task's `step` handles phases and movement only.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -467,7 +467,7 @@ describe('step: movement', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/shared/src/sim.test.ts`
-Expected: FAIL — cannot resolve `./input` / `./sim`.
+Expected: FAIL - cannot resolve `./input` / `./sim`.
 
 - [ ] **Step 3: Implement**
 
@@ -604,7 +604,7 @@ git commit -m "feat(shared): fixed-timestep sim with movement, collision, phases
 ```
 
 ---
-### Task 4: Shared — projectiles, damage, rounds, line of sight
+### Task 4: Shared - projectiles, damage, rounds, line of sight
 
 **Files:**
 - Modify: `packages/shared/src/sim.ts`
@@ -865,14 +865,14 @@ git commit -m "feat(shared): projectiles, damage, round/match state machine"
 
 ---
 
-### Task 5: Shared — determinism guarantee
+### Task 5: Shared - determinism guarantee
 
 **Files:**
 - Test: `packages/shared/src/determinism.test.ts`
 
 **Interfaces:**
 - Consumes: `step`, `beginCountdown`, `createInitialState`, `nullInput`.
-- Produces: a regression net proving the sim is a pure deterministic function — the property prediction and reconciliation depend on.
+- Produces: a regression net proving the sim is a pure deterministic function - the property prediction and reconciliation depend on.
 
 - [ ] **Step 1: Write the test**
 
@@ -883,7 +883,7 @@ import { createInitialState } from './state';
 import { beginCountdown, step, type TickInputs } from './sim';
 import { nullInput, type InputCommand } from './input';
 
-/** Deterministic pseudo-random input script — no Math.random. */
+/** Deterministic pseudo-random input script - no Math.random. */
 function scriptedInput(player: 0 | 1, tick: number): InputCommand {
   const h = (tick * 2654435761 + player * 97) >>> 0;
   return {
@@ -937,7 +937,7 @@ describe('sim determinism', () => {
 - [ ] **Step 2: Run the test**
 
 Run: `pnpm vitest run packages/shared/src/determinism.test.ts`
-Expected: 2 passed. (If the first fails, the sim has hidden nondeterminism — find and remove it before proceeding; do not weaken the test.)
+Expected: 2 passed. (If the first fails, the sim has hidden nondeterminism - find and remove it before proceeding; do not weaken the test.)
 
 - [ ] **Step 3: Commit**
 
@@ -948,7 +948,7 @@ git commit -m "test(shared): determinism guarantee for the simulation"
 
 ---
 
-### Task 6: Shared — protocol messages and validating parser
+### Task 6: Shared - protocol messages and validating parser
 
 **Files:**
 - Create: `packages/shared/src/protocol.ts`
@@ -960,7 +960,7 @@ git commit -m "test(shared): determinism guarantee for the simulation"
 - Produces:
   - `ClientMsg` union: `create_room {vsBot}`, `join_room {code}`, `rejoin {code, token}`, `input {inputs: InputCommand[]}`, `rematch`.
   - `ServerMsg` union: `room_created {code, playerId, token}`, `joined {code, playerId, token}`, `opponent_joined`, `opponent_left`, `rejoined {playerId, state}`, `snapshot {serverTick, lastProcessedSeq: [number, number], state}`, `round_over {roundWins}`, `match_over {winner}`, `error {message}`.
-  - `parseClientMsg(raw: string): ClientMsg | null` — the server's ONLY deserialization path; returns null on anything malformed; normalizes aim angles, coerces booleans, caps input bundles at 5.
+  - `parseClientMsg(raw: string): ClientMsg | null` - the server's ONLY deserialization path; returns null on anything malformed; normalizes aim angles, coerces booleans, caps input bundles at 5.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1025,7 +1025,7 @@ describe('parseClientMsg', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/shared/src/protocol.test.ts`
-Expected: FAIL — cannot resolve `./protocol`.
+Expected: FAIL - cannot resolve `./protocol`.
 
 - [ ] **Step 3: Implement**
 
@@ -1125,7 +1125,7 @@ export * from './protocol';
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `pnpm vitest run packages/shared/src/protocol.test.ts`
-Expected: 5 passed. Also run `pnpm vitest run` — everything still green.
+Expected: 5 passed. Also run `pnpm vitest run` - everything still green.
 
 - [ ] **Step 5: Commit**
 
@@ -1135,7 +1135,7 @@ git commit -m "feat(shared): typed protocol with validating parser"
 ```
 
 ---
-### Task 7: Server — Room (authoritative tick loop)
+### Task 7: Server - Room (authoritative tick loop)
 
 **Files:**
 - Create: `packages/server/package.json`, `packages/server/tsconfig.json`, `packages/server/src/room.ts`
@@ -1145,7 +1145,7 @@ git commit -m "feat(shared): typed protocol with validating parser"
 - Consumes: `@blast/shared` (`step`, `beginCountdown`, `createInitialState`, `cloneState`, `nullInput`, protocol types, constants).
 - Produces:
   - `interface PlayerConn { send(msg: ServerMsg): void }`
-  - `class Room`: `constructor(code: string)`, `state: GameState`, `addPlayer(conn): { playerId, token } | null`, `removePlayer(id)`, `handleMessage(id, msg: ClientMsg)`, `tick()` (one deterministic step — the unit under test), `start()`/`stop()` (real-time fixed-timestep wrapper), `emptySince: number | null`, `hasHumans(): boolean`, `broadcast(msg)`.
+  - `class Room`: `constructor(code: string)`, `state: GameState`, `addPlayer(conn): { playerId, token } | null`, `removePlayer(id)`, `handleMessage(id, msg: ClientMsg)`, `tick()` (one deterministic step - the unit under test), `start()`/`stop()` (real-time fixed-timestep wrapper), `emptySince: number | null`, `hasHumans(): boolean`, `broadcast(msg)`.
   - Input policy: per-player FIFO queue; new inputs accepted only with `seq > lastReceivedSeq`; queue capped at 4 (oldest dropped); empty queue reuses the last consumed command (held keys keep working); `lastProcessedSeq` reported in every snapshot.
   - Task 9 adds `vsBot`; Task 16 adds pause/forfeit/rejoin.
 
@@ -1344,7 +1344,7 @@ describe('Room lifecycle', () => {
 - [ ] **Step 3: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/server/src/room.test.ts`
-Expected: FAIL — cannot resolve `./room`.
+Expected: FAIL - cannot resolve `./room`.
 
 - [ ] **Step 4: Implement**
 
@@ -1522,7 +1522,7 @@ git commit -m "feat(server): authoritative Room with fixed-timestep tick, input 
 
 ---
 
-### Task 8: Server — Lobby with room codes
+### Task 8: Server - Lobby with room codes
 
 **Files:**
 - Create: `packages/server/src/lobby.ts`
@@ -1586,7 +1586,7 @@ describe('Lobby', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/server/src/lobby.test.ts`
-Expected: FAIL — cannot resolve `./lobby`.
+Expected: FAIL - cannot resolve `./lobby`.
 
 - [ ] **Step 3: Implement**
 
@@ -1654,7 +1654,7 @@ git commit -m "feat(server): lobby with word-pair room codes and reaping"
 
 ---
 
-### Task 9: Server — rule-based bot
+### Task 9: Server - rule-based bot
 
 **Files:**
 - Create: `packages/server/src/bot.ts`
@@ -1664,8 +1664,8 @@ git commit -m "feat(server): lobby with word-pair room codes and reaping"
 **Interfaces:**
 - Consumes: `PlayerConn`, `Room.handleMessage`, `hasLineOfSight`, state/input types.
 - Produces:
-  - `mulberry32(seed: number): () => number` — seeded PRNG.
-  - `class Bot implements PlayerConn`: `constructor(room: Room, id: PlayerId, seed?: number)`; on every `snapshot` it receives, computes an `InputCommand` via `think(state)` (exposed for tests) and feeds it back through `room.handleMessage(id, { t: 'input', inputs: [cmd] })` — the same pipeline as a human.
+  - `mulberry32(seed: number): () => number` - seeded PRNG.
+  - `class Bot implements PlayerConn`: `constructor(room: Room, id: PlayerId, seed?: number)`; on every `snapshot` it receives, computes an `InputCommand` via `think(state)` (exposed for tests) and feeds it back through `room.handleMessage(id, { t: 'input', inputs: [cmd] })` - the same pipeline as a human.
   - `Room` gains `constructor(code, opts?: { vsBot?: boolean })`: when `vsBot`, slot 1 is a `Bot` (`isBot[1] = true`), so one human + bot starts the match, `hasHumans()` ignores the bot, and rematch needs only the human's vote (already handled in Task 7's rematch logic via `isBot`).
   - `Lobby.createRoom(vsBot?: boolean)` passes the option through.
 
@@ -1756,7 +1756,7 @@ describe('vsBot room', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/server/src/bot.test.ts`
-Expected: FAIL — cannot resolve `./bot`; `Room` constructor takes no options yet.
+Expected: FAIL - cannot resolve `./bot`; `Room` constructor takes no options yet.
 
 - [ ] **Step 3: Implement**
 
@@ -1876,7 +1876,7 @@ git commit -m "feat(server): rule-based bot playing through the input pipeline"
 
 ---
 
-### Task 10: Server — WebSocket app, heartbeat, static serving
+### Task 10: Server - WebSocket app, heartbeat, static serving
 
 **Files:**
 - Create: `packages/server/src/app.ts`, `packages/server/src/index.ts`
@@ -1884,7 +1884,7 @@ git commit -m "feat(server): rule-based bot playing through the input pipeline"
 
 **Interfaces:**
 - Consumes: `Lobby`, `Room`, `parseClientMsg`, `ServerMsg` types.
-- Produces: `createApp(): { server: http.Server; lobby: Lobby; shutdown(): void }` — HTTP server with WS upgrade attached, NOT listening (callers/tests call `server.listen`). Message routing: `create_room`/`join_room` establish a session; `input`/`rematch` forward to the session's room; malformed messages close the socket with code 4000. Heartbeat: ping every 5 s, terminate after 15 s without pong. Static: serves `packages/client/dist` with `index.html` fallback. `index.ts` is the entrypoint: `createApp()` + listen on `process.env.PORT ?? 8080`. Task 16 adds `rejoin` routing.
+- Produces: `createApp(): { server: http.Server; lobby: Lobby; shutdown(): void }` - HTTP server with WS upgrade attached, NOT listening (callers/tests call `server.listen`). Message routing: `create_room`/`join_room` establish a session; `input`/`rematch` forward to the session's room; malformed messages close the socket with code 4000. Heartbeat: ping every 5 s, terminate after 15 s without pong. Static: serves `packages/client/dist` with `index.html` fallback. `index.ts` is the entrypoint: `createApp()` + listen on `process.env.PORT ?? 8080`. Task 16 adds `rejoin` routing.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -2000,7 +2000,7 @@ describe('app', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/server/src/app.test.ts`
-Expected: FAIL — cannot resolve `./app`.
+Expected: FAIL - cannot resolve `./app`.
 
 - [ ] **Step 3: Implement**
 
@@ -2147,7 +2147,7 @@ server.listen(PORT, () => {
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `pnpm vitest run packages/server/src/app.test.ts`
-Expected: 4 passed. Also `pnpm --filter @blast/server typecheck` — clean.
+Expected: 4 passed. Also `pnpm --filter @blast/server typecheck` - clean.
 
 - [ ] **Step 5: Commit**
 
@@ -2157,7 +2157,7 @@ git commit -m "feat(server): websocket app with sessions, heartbeat, static serv
 ```
 
 ---
-### Task 11: Client — scaffold, NetClient, lag shim
+### Task 11: Client - scaffold, NetClient, lag shim
 
 **Files:**
 - Create: `packages/client/package.json`, `packages/client/tsconfig.json`, `packages/client/vite.config.ts`, `packages/client/.env.development`, `packages/client/index.html`, `packages/client/src/style.css`, `packages/client/src/main.ts` (placeholder boot log; replaced in Task 15), `packages/client/src/net.ts`
@@ -2167,9 +2167,9 @@ git commit -m "feat(server): websocket app with sessions, heartbeat, static serv
 - Consumes: `ClientMsg`, `ServerMsg` from `@blast/shared`.
 - Produces:
   - `interface LagSettings { delayMs: number; jitterMs: number; loss: number }` (delayMs is ONE-WAY; loss is 0..1).
-  - `class LagShim`: `settings: LagSettings`; `wrap<T>(deliver: (item: T) => void): (item: T) => void` — returns a function that delays/jitters/drops but never reorders (TCP semantics).
+  - `class LagShim`: `settings: LagSettings`; `wrap<T>(deliver: (item: T) => void): (item: T) => void` - returns a function that delays/jitters/drops but never reorders (TCP semantics).
   - `class NetClient`: `sendLag: LagShim`, `recvLag: LagShim`, `onMessage: (msg: ServerMsg) => void`, `onOpen: () => void`, `onClose: () => void`, `connect(url: string): void`, `send(msg: ClientMsg): void`, `close(): void`.
-  - The HTML contains ALL four screens (`#menu`, `#lobby`, `#game`, `#rematch`) — later tasks only write TS, never HTML.
+  - The HTML contains ALL four screens (`#menu`, `#lobby`, `#game`, `#rematch`) - later tasks only write TS, never HTML.
 
 - [ ] **Step 1: Create the package**
 
@@ -2339,7 +2339,7 @@ describe('LagShim', () => {
 - [ ] **Step 3: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/client/src/net.test.ts`
-Expected: FAIL — cannot resolve `./net`.
+Expected: FAIL - cannot resolve `./net`.
 
 - [ ] **Step 4: Implement**
 
@@ -2416,7 +2416,7 @@ export class NetClient {
 - [ ] **Step 5: Run test to verify it passes**
 
 Run: `pnpm vitest run packages/client/src/net.test.ts`
-Expected: 4 passed. Also `pnpm --filter @blast/client typecheck` — clean.
+Expected: 4 passed. Also `pnpm --filter @blast/client typecheck` - clean.
 
 - [ ] **Step 6: Commit**
 
@@ -2427,7 +2427,7 @@ git commit -m "feat(client): vite scaffold, screens markup, NetClient with lag s
 
 ---
 
-### Task 12: Client — prediction and reconciliation
+### Task 12: Client - prediction and reconciliation
 
 **Files:**
 - Create: `packages/client/src/predict.ts`
@@ -2437,10 +2437,10 @@ git commit -m "feat(client): vite scaffold, screens markup, NetClient with lag s
 - Consumes: `step`, `cloneState`, `GameState`, `InputCommand`, `PlayerId` from `@blast/shared`.
 - Produces: `class Predictor`:
   - `constructor(playerId: PlayerId, initial: GameState)`
-  - `state: GameState` — the predicted world (only the local player's slice is meaningful for rendering).
-  - `pending: InputCommand[]` — inputs sent but not yet acknowledged.
-  - `applyLocalInput(cmd: InputCommand): void` — step the shared sim locally with `[cmd, null]`/`[null, cmd]`.
-  - `onSnapshot(state: GameState, lastProcessedSeq: [number, number]): void` — drop acked inputs, reset to server state, replay pending; sets `renderOffset` so the rendered position glides instead of snapping.
+  - `state: GameState` - the predicted world (only the local player's slice is meaningful for rendering).
+  - `pending: InputCommand[]` - inputs sent but not yet acknowledged.
+  - `applyLocalInput(cmd: InputCommand): void` - step the shared sim locally with `[cmd, null]`/`[null, cmd]`.
+  - `onSnapshot(state: GameState, lastProcessedSeq: [number, number]): void` - drop acked inputs, reset to server state, replay pending; sets `renderOffset` so the rendered position glides instead of snapping.
   - `renderOffset: { x, y }`, `decayOffset(dtSec: number): void`, `renderPos(): Vec2` (= predicted pos + offset), `lastCorrection: number` (px; drives the debug flash).
   - Corrections > 300 px snap instantly (teleports/respawns must not glide).
 
@@ -2560,7 +2560,7 @@ describe('Predictor', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/client/src/predict.test.ts`
-Expected: FAIL — cannot resolve `./predict`.
+Expected: FAIL - cannot resolve `./predict`.
 
 - [ ] **Step 3: Implement**
 
@@ -2605,7 +2605,7 @@ export class Predictor {
 
     const after = this.state.players[this.playerId].pos;
     // The snap/glide decision uses the RAW correction (predicted-vs-authoritative),
-    // never the accumulated visual error — otherwise a residual offset could pull
+    // never the accumulated visual error - otherwise a residual offset could pull
     // a genuine teleport under the snap threshold and make a respawn glide.
     this.lastCorrection = Math.hypot(predictedBefore.x - after.x, predictedBefore.y - after.y);
     if (this.lastCorrection >= SNAP_THRESHOLD) {
@@ -2615,7 +2615,7 @@ export class Predictor {
     }
     // Glide: keep the rendered position continuous, then decay toward truth. The
     // deadband applies to the visual gap left to close (which includes any still-
-    // decaying offset), not the raw correction — so a tiny fresh correction never
+    // decaying offset), not the raw correction - so a tiny fresh correction never
     // pops a mid-glide offset back to zero.
     const ox = renderedBefore.x - after.x;
     const oy = renderedBefore.y - after.y;
@@ -2658,7 +2658,7 @@ git commit -m "feat(client): prediction with pending-input replay and smoothed r
 
 ---
 
-### Task 13: Client — snapshot interpolation buffer
+### Task 13: Client - snapshot interpolation buffer
 
 **Files:**
 - Create: `packages/client/src/interp.ts`
@@ -2666,7 +2666,7 @@ git commit -m "feat(client): prediction with pending-input replay and smoothed r
 
 **Interfaces:**
 - Consumes: `GameState`, `cloneState`.
-- Produces: `class InterpolationBuffer`: `constructor(delayMs = 100)`, `push(state: GameState, timeMs: number): void`, `sample(nowMs: number): GameState | null` — returns a clone of the newer bracketing snapshot with player and projectile positions lerped to `nowMs - delayMs`. Projectiles are matched by `id`; a projectile present only in the newer snapshot appears at its newer position. Before the first snapshot returns null; a render time beyond the newest snapshot returns the newest unmodified (no extrapolation).
+- Produces: `class InterpolationBuffer`: `constructor(delayMs = 100)`, `push(state: GameState, timeMs: number): void`, `sample(nowMs: number): GameState | null` - returns a clone of the newer bracketing snapshot with player and projectile positions lerped to `nowMs - delayMs`. Projectiles are matched by `id`; a projectile present only in the newer snapshot appears at its newer position. Before the first snapshot returns null; a render time beyond the newest snapshot returns the newest unmodified (no extrapolation).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -2728,7 +2728,7 @@ describe('InterpolationBuffer', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm vitest run packages/client/src/interp.test.ts`
-Expected: FAIL — cannot resolve `./interp`.
+Expected: FAIL - cannot resolve `./interp`.
 
 - [ ] **Step 3: Implement**
 
@@ -2797,7 +2797,7 @@ git commit -m "feat(client): snapshot interpolation buffer for remote entities"
 ```
 
 ---
-### Task 14: Client — controls and renderer
+### Task 14: Client - controls and renderer
 
 **Files:**
 - Create: `packages/client/src/controls.ts`, `packages/client/src/render.ts`
@@ -3119,7 +3119,7 @@ git commit -m "feat(client): twin-stick/keyboard controls and canvas renderer wi
 
 ---
 
-### Task 15: Client — game orchestration, screens, playable build
+### Task 15: Client - game orchestration, screens, playable build
 
 **Files:**
 - Create: `packages/client/src/screens.ts`, `packages/client/src/game.ts`
@@ -3259,7 +3259,7 @@ export class Game {
         break;
       }
       case 'opponent_left':
-        this.setBanner('Opponent disconnected — waiting…');
+        this.setBanner('Opponent disconnected - waiting…');
         break;
       case 'opponent_joined':
         this.setBanner(null);
@@ -3434,7 +3434,7 @@ net.onClose = () => {
   // A raw socket close (e.g. the server process died) delivers no
   // opponent_left message, so surface the drop here. Task 16 upgrades this
   // to an auto-rejoin flow.
-  game?.setBanner('Disconnected — reconnecting…');
+  game?.setBanner('Disconnected - reconnecting…');
 };
 
 el('btn-create').addEventListener('click', () => {
@@ -3460,10 +3460,10 @@ el('btn-menu').addEventListener('click', () => location.reload());
 Run: `pnpm --filter @blast/client typecheck && pnpm build`
 Expected: clean typecheck; Vite build outputs `packages/client/dist`.
 
-- [ ] **Step 5: Manual playtest — the lag lab**
+- [ ] **Step 5: Manual playtest - the lag lab**
 
-1. Terminal A: `pnpm dev:server` — server on :8080.
-2. Terminal B: `pnpm dev:client` — Vite on :5173.
+1. Terminal A: `pnpm dev:server` - server on :8080.
+2. Terminal B: `pnpm dev:client` - Vite on :5173.
 3. Open two browser windows at `http://localhost:5173`. Window 1: Create Room. Window 2: Join with the code. Verify: countdown plays, both ships move (WASD), shots fire (mouse), hits flash + shake, rounds score, match ends at 5, rematch works.
 4. Press `` ` `` in window 1 to open the debug overlay, then `3` (100 ms + jitter + loss each way). Verify: **own movement still feels instant**, the correction readout stays < 1 px while free-moving (flash only on wall slides/knock interactions), remote ship stays smooth (no teleporting), ping reads ≈ 200 ms +.
 5. Practice vs Bot from the menu: bot chases, strafes, and shoots.
@@ -3479,7 +3479,7 @@ git commit -m "feat(client): playable game loop with lag lab and screen flow"
 
 ---
 
-### Task 16: Reconnect — pause, forfeit, rejoin tokens
+### Task 16: Reconnect - pause, forfeit, rejoin tokens
 
 **Files:**
 - Modify: `packages/server/src/room.ts`, `packages/server/src/app.ts`, `packages/client/src/main.ts`
@@ -3488,7 +3488,7 @@ git commit -m "feat(client): playable game loop with lag lab and screen flow"
 **Interfaces:**
 - Consumes: everything existing.
 - Produces:
-  - `Room.rejoin(token: string, conn: PlayerConn): PlayerId | null` — reattaches the disconnected slot by token, unpauses, sends `rejoined {playerId, state}` to the rejoiner and `opponent_joined` to the other player.
+  - `Room.rejoin(token: string, conn: PlayerConn): PlayerId | null` - reattaches the disconnected slot by token, unpauses, sends `rejoined {playerId, state}` to the rejoiner and `opponent_joined` to the other player.
   - Pause semantics: a mid-match disconnect (`countdown`/`playing`/`round_over`) freezes the sim (`tick()` returns early; snapshots stop). After 30 s of pause (`FORFEIT_TICKS`, defined in `packages/shared/src/constants.ts` as `30 * TICK_RATE`) the remaining player wins by forfeit (`match_over` + event).
   - While a round is paused (`playing`/`round_over`), `addPlayer` refuses to fill the vacated slot and returns `null`, so the rejoin token stays valid until forfeit fires instead of being stolen by a fresh `join_room`.
   - `app.ts` routes `rejoin` to `lobby.get(code)?.rejoin(...)`.
@@ -3700,7 +3700,7 @@ and add a `rejoined` case to `handleMsg`:
 
 - [ ] **Step 6: Manual verification**
 
-Repeat the two-window playtest; mid-match, reload window 2 — it should return to the match within ~2 s with the score intact while window 1 shows the pause banner. Leave window 2 closed instead: window 1 wins by forfeit after 30 s.
+Repeat the two-window playtest; mid-match, reload window 2 - it should return to the match within ~2 s with the score intact while window 1 shows the pause banner. Leave window 2 closed instead: window 1 wins by forfeit after 30 s.
 
 - [ ] **Step 7: Commit**
 
@@ -3715,7 +3715,7 @@ git commit -m "feat: mid-match pause, 30s forfeit, and token-based rejoin"
 
 **Files:**
 - Create: `packages/server/src/integration.test.ts`, `README.md`
-- Modify: `packages/shared/package.json` (nothing) — none beyond the two creates.
+- Modify: `packages/shared/package.json` (nothing) - none beyond the two creates.
 
 **Interfaces:**
 - Consumes: `createApp`, the full protocol.
@@ -3817,7 +3817,7 @@ describe('end to end', () => {
 - [ ] **Step 2: Run it**
 
 Run: `pnpm vitest run packages/server/src/integration.test.ts`
-Expected: 1 passed (takes a few seconds of real time — the room runs its real 30 Hz loop).
+Expected: 1 passed (takes a few seconds of real time - the room runs its real 30 Hz loop).
 
 - [ ] **Step 3: Run the ENTIRE suite**
 
@@ -3831,7 +3831,7 @@ Expected: every suite in all three packages green.
 # Blast Radius
 
 A 2-player top-down arena duel with real netcode: authoritative 30 Hz server,
-client-side prediction, server reconciliation, and 100 ms snapshot interpolation —
+client-side prediction, server reconciliation, and 100 ms snapshot interpolation -
 playable and smooth at 200 ms simulated ping.
 
 ## Run it
@@ -3843,16 +3843,16 @@ playable and smooth at 200 ms simulated ping.
 Open two browser windows, Create Room in one, Join with the code in the other.
 Or hit **Practice vs Bot** and play solo.
 
-Production build: `pnpm build && pnpm start` — one Node process serves the
+Production build: `pnpm build && pnpm start` - one Node process serves the
 built client and the WebSocket endpoint on `PORT` (default 8080).
 
 ## The lag lab
 
 In-game, press `` ` `` for the debug overlay, then:
 
-- `1` — artificial lag off
-- `2` — 100 ms round-trip
-- `3` — 200 ms round-trip + 40 ms jitter + 2% loss
+- `1` - artificial lag off
+- `2` - 100 ms round-trip
+- `3` - 200 ms round-trip + 40 ms jitter + 2% loss
 
 Watch the overlay: your own movement never lags (prediction), the `correction`
 readout stays near zero while free-moving (reconciliation agrees with the
@@ -3861,7 +3861,7 @@ marks any reconciliation correction over one pixel.
 
 ## Architecture
 
-    packages/shared   pure deterministic sim (step, state, protocol) — runs on BOTH sides
+    packages/shared   pure deterministic sim (step, state, protocol) - runs on BOTH sides
     packages/server   rooms, fixed-timestep tick loop, snapshots, bot, lobby
     packages/client   prediction, reconciliation, interpolation, canvas renderer
 
@@ -3871,14 +3871,14 @@ with per-player `lastProcessedSeq`. Clients replay unacknowledged inputs on
 top of each snapshot; divergence is smoothed over ~100 ms. Disconnects pause
 the match for up to 30 s (token rejoin), then forfeit.
 
-Tests: `pnpm test` — sim determinism, movement/combat, room input queueing,
+Tests: `pnpm test` - sim determinism, movement/combat, room input queueing,
 prediction/reconciliation, interpolation, lobby, websocket app, end-to-end.
 
 ## Next phases (separate specs)
 
 1. Web deploy: Fly.io/Railway, WSS behind TLS, custom domain.
 2. Play Store: Capacitor wrap of `packages/client`, store assets, signing.
-3. ML bot: swap `bot.ts` think() for a learned policy — the input pipeline is
+3. ML bot: swap `bot.ts` think() for a learned policy - the input pipeline is
    already identical to a human's.
 ```
 
@@ -3893,7 +3893,7 @@ git commit -m "test: end-to-end websocket integration; docs: README"
 
 ## Verification (whole plan)
 
-1. `pnpm test` — all suites green.
-2. `pnpm --filter @blast/shared typecheck && pnpm --filter @blast/server typecheck && pnpm --filter @blast/client typecheck` — clean.
-3. `pnpm build && pnpm start` then open `http://localhost:8080` in two windows — full match over the production path (server serves client statics).
+1. `pnpm test` - all suites green.
+2. `pnpm --filter @blast/shared typecheck && pnpm --filter @blast/server typecheck && pnpm --filter @blast/client typecheck` - clean.
+3. `pnpm build && pnpm start` then open `http://localhost:8080` in two windows - full match over the production path (server serves client statics).
 4. The Task 15 Step 5 lag-lab checklist passes at preset `3`.

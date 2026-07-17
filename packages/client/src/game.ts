@@ -101,7 +101,7 @@ export class Game {
         break;
       }
       case 'opponent_left':
-        this.setBanner('Opponent disconnected — waiting…');
+        this.setBanner('Opponent disconnected - waiting…');
         break;
       case 'opponent_joined':
         this.setBanner(null);

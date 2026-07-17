@@ -37,7 +37,7 @@ export class Predictor {
 
     const after = this.state.players[this.playerId].pos;
     // The snap/glide decision uses the RAW correction (predicted-vs-authoritative),
-    // never the accumulated visual error — otherwise a residual offset could pull
+    // never the accumulated visual error - otherwise a residual offset could pull
     // a genuine teleport under the snap threshold and make a respawn glide.
     this.lastCorrection = Math.hypot(predictedBefore.x - after.x, predictedBefore.y - after.y);
     if (this.lastCorrection >= SNAP_THRESHOLD) {
@@ -47,7 +47,7 @@ export class Predictor {
     }
     // Glide: keep the rendered position continuous, then decay toward truth. The
     // deadband applies to the visual gap left to close (which includes any still-
-    // decaying offset), not the raw correction — so a tiny fresh correction never
+    // decaying offset), not the raw correction - so a tiny fresh correction never
     // pops a mid-glide offset back to zero.
     const ox = renderedBefore.x - after.x;
     const oy = renderedBefore.y - after.y;

@@ -3,7 +3,7 @@ import { createInitialState } from './state';
 import { beginCountdown, step, type TickInputs } from './sim';
 import { nullInput, type InputCommand } from './input';
 
-/** Deterministic pseudo-random input script — no Math.random. */
+/** Deterministic pseudo-random input script - no Math.random. */
 function scriptedInput(player: 0 | 1, tick: number): InputCommand {
   const h = (tick * 2654435761 + player * 97) >>> 0;
   return {

@@ -1,4 +1,4 @@
-# Blast Radius — 2-Player Arena Duel with Real Netcode
+# Blast Radius - 2-Player Arena Duel with Real Netcode
 
 **Date:** 2026-07-15
 **Status:** Approved design, pending implementation plan
@@ -6,9 +6,9 @@
 ## Goal
 
 A tiny but real multiplayer game: two players in a top-down arena duel, synced over
-WebSockets with the full server-authoritative netcode stack — fixed-timestep server tick
+WebSockets with the full server-authoritative netcode stack - fixed-timestep server tick
 loop as the source of truth, client-side prediction, server reconciliation, and snapshot
-interpolation — so movement feels instant even at 200ms ping.
+interpolation - so movement feels instant even at 200ms ping.
 
 **V1 finish line:** fully playable on localhost/LAN, structured so a live web deploy is a
 config step and an Android (Capacitor) wrap needs no rewrite. Live deployment and Play
@@ -30,7 +30,7 @@ Store packaging are separate follow-up phases with their own specs.
 - **Arena:** one fixed rectangular arena (~1600×900 logical units) with 4–6 static
   rectangular obstacles blocking movement and projectiles. One hardcoded map.
 - **Movement:** 8-directional, velocity-based with light acceleration/friction.
-  Keyboard (WASD/arrows) on desktop; virtual joystick on touch — touch controls are v1,
+  Keyboard (WASD/arrows) on desktop; virtual joystick on touch - touch controls are v1,
   not an afterthought, because of the Play Store goal.
 - **Combat:** on desktop, aim with the mouse and fire with click/hold; on touch, a right
   virtual stick aims, and pushing it past ~60% deflection fires (twin-stick convention).
@@ -85,10 +85,10 @@ multiplayer/
 **Timing:**
 
 - Server: fixed-timestep **30 Hz** tick loop; catch-up capped at 5 ticks per wake
-  (discard lost time beyond that — no spiral of death).
+  (discard lost time beyond that - no spiral of death).
 - Client: renders at display rate via `requestAnimationFrame`; samples and sends input at
   30 Hz aligned to server ticks.
-- Snapshots: **15 Hz** (every 2nd tick), full state — delta compression is YAGNI at
+- Snapshots: **15 Hz** (every 2nd tick), full state - delta compression is YAGNI at
   2 players + a handful of projectiles.
 
 ## Protocol & Data Flow
@@ -112,7 +112,7 @@ Binary encoding is a possible later optimization, not v1.
 **Core loop**
 
 1. Client samples input for its tick, stamps `seq`, applies it immediately to its local
-   predicted state via `sim.step()` (prediction — zero perceived latency), stores it in a
+   predicted state via `sim.step()` (prediction - zero perceived latency), stores it in a
    pending-input ring buffer, sends it.
 2. Server queues inputs per player. Each tick it consumes one input per player (reuses
    the last input if the queue is empty; drains extras beyond a 1–2 deep jitter buffer)
@@ -121,7 +121,7 @@ Binary encoding is a possible later optimization, not v1.
 4. On snapshot receipt the client drops pending inputs with `seq ≤ lastProcessedSeq`,
    resets predicted state to the snapshot, and replays remaining pending inputs through
    `sim.step()`. Correct prediction lands exactly where the player already is; divergence
-   is smoothed over ~100ms rather than snapped — reconciliation without rubber-banding.
+   is smoothed over ~100ms rather than snapped - reconciliation without rubber-banding.
 5. Remote player and projectiles are **not** predicted: they sit in an interpolation
    buffer rendered ~100ms in the past, blending between the snapshots that straddle
    render time.
@@ -163,7 +163,7 @@ proof mechanism for the netcode.
 
 ## Out of Scope for V1 (future phases)
 
-1. **Phase 2 — Web deploy:** host (e.g. Fly.io/Railway), WSS/TLS, domain.
-2. **Phase 3 — Play Store:** Capacitor wrap, store assets, signing, listing.
+1. **Phase 2 - Web deploy:** host (e.g. Fly.io/Railway), WSS/TLS, domain.
+2. **Phase 3 - Play Store:** Capacitor wrap, store assets, signing, listing.
 3. **Later ideas:** ML-trained bot (self-play policy replacing `bot.ts` logic),
    quick-match queue, multiple maps, binary protocol, spectators.
