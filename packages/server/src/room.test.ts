@@ -218,6 +218,23 @@ describe('Room reconnect', () => {
     expect(room.state.players[1].pos.x).toBe(xBefore);
   });
 
+  it('rejoin resets lastConsumed to stop replaying a held-movement input', () => {
+    const { room, p1 } = activeRoom();
+    // Consumed (not just queued) before the disconnect: it lands in
+    // lastConsumed and, on starvation, would keep being reused every tick
+    // forever (not just decay from one tick of residual velocity).
+    room.handleMessage(1, { t: 'input', inputs: [cmd(1, { buttons: { right: true } as never })] });
+    room.tick();
+    room.removePlayer(1);
+    const back = new FakeConn();
+    expect(room.rejoin(p1.token, back)).toBe(1);
+    // No fresh input from the rejoined player. If lastConsumed still held
+    // "right", velocity would keep re-accelerating toward max speed each
+    // tick instead of decaying toward zero under friction.
+    for (let i = 0; i < 30; i++) room.tick();
+    expect(Math.abs(room.state.players[1].vel.x)).toBeLessThan(5);
+  });
+
   it('does not pause when leaving outside a match', () => {
     const { room } = fullRoom(); // countdown started but let's end it
     room.state.phase = 'match_over';

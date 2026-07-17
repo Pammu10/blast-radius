@@ -177,6 +177,10 @@ export class Room {
     // Drop anything queued before the disconnect: those inputs are stale and
     // would otherwise replay as a few ticks of ghost movement on resume.
     this.queues[id] = [];
+    // Also reset the last-consumed fallback: on starvation tick() reuses it,
+    // so a held-movement input at disconnect time would otherwise keep
+    // replaying indefinitely until the rejoined client's first fresh input.
+    this.lastConsumed[id] = nullInput();
     this.emptySince = null;
     this.paused = false;
     this.pausedTicks = 0;
