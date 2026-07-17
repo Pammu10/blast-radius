@@ -116,6 +116,19 @@ describe('app', () => {
     expect(await closed).toBe(4000);
   });
 
+  it('serves /healthz with 200 regardless of client build state', async () => {
+    const response = await new Promise<string>((resolve, reject) => {
+      const sock = netConnect(port, '127.0.0.1', () => {
+        sock.write('GET /healthz HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n');
+      });
+      let buf = '';
+      sock.on('data', (d) => { buf += String(d); });
+      sock.on('end', () => resolve(buf));
+      sock.on('error', reject);
+    });
+    expect(response.startsWith('HTTP/1.1 200')).toBe(true);
+  });
+
   it('rejects sibling-dir path-traversal request targets with 403', async () => {
     // Absolute-form targets keep leading ".." through normalize(), so
     // "dist/../dist-evil" escapes a bare startsWith(CLIENT_DIST) check.

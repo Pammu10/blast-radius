@@ -113,6 +113,10 @@ export function createApp(): { server: Server; lobby: Lobby; shutdown(): void } 
 
 async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = (req.url ?? '/').split('?')[0];
+  if (url === '/healthz') {
+    res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
+    return;
+  }
   const rel = normalize(url === '/' ? '/index.html' : url);
   const path = join(CLIENT_DIST, rel);
   // Segment-aware boundary check: a bare startsWith(CLIENT_DIST) would let
