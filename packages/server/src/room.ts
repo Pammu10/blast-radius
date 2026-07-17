@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
-  INPUT_QUEUE_CAP, MAX_CATCHUP_TICKS, SNAPSHOT_EVERY, TICK_MS, TICK_RATE,
+  FORFEIT_TICKS, INPUT_QUEUE_CAP, MAX_CATCHUP_TICKS, SNAPSHOT_EVERY, TICK_MS,
   beginCountdown, cloneState, createInitialState, nullInput, step,
   type ClientMsg, type GameState, type InputCommand, type PlayerId,
   type ServerMsg, type TickInputs,
 } from '@blast/shared';
 import { Bot } from './bot';
-
-const FORFEIT_TICKS = 30 * TICK_RATE;
 
 export interface PlayerConn {
   send(msg: ServerMsg): void;
@@ -45,6 +43,11 @@ export class Room {
   addPlayer(conn: PlayerConn): { playerId: PlayerId; token: string } | null {
     const slot: PlayerId | null = this.conns[0] === null ? 0 : this.conns[1] === null ? 1 : null;
     if (slot === null) return null;
+    // A pause reserves the vacated slot for the disconnected player's rejoin
+    // token until forfeit fires. Only an in-progress round (playing/round_over)
+    // carries state worth protecting; the pre-match countdown does not, so a
+    // fresh join there is allowed to proceed normally.
+    if (this.paused && (this.state.phase === 'playing' || this.state.phase === 'round_over')) return null;
     this.conns[slot] = conn;
     this.isBot[slot] = false;
     // A vacated slot may hold a departed player's session: mint a fresh

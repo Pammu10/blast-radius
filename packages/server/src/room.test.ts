@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Room, type PlayerConn } from './room';
 import {
-  COUNTDOWN_TICKS, SNAPSHOT_EVERY, SPAWN_POINTS, nullInput,
+  COUNTDOWN_TICKS, FORFEIT_TICKS, SNAPSHOT_EVERY, SPAWN_POINTS, nullInput,
   type InputCommand, type ServerMsg,
 } from '@blast/shared';
 
@@ -150,8 +150,6 @@ describe('Room lifecycle', () => {
   });
 });
 
-import { TICK_RATE } from '@blast/shared';
-
 describe('Room reconnect', () => {
   function activeRoom() {
     const ctx = fullRoom();
@@ -166,6 +164,15 @@ describe('Room reconnect', () => {
     room.removePlayer(1);
     for (let i = 0; i < 10; i++) room.tick();
     expect(room.state.tick).toBe(tickBefore);
+  });
+
+  it('refuses to fill a paused mid-match slot, reserving it for the rejoin token', () => {
+    const { room, p1 } = activeRoom();
+    room.removePlayer(1);
+    for (let i = 0; i < 5; i++) room.tick(); // time passes while paused, still short of forfeit
+    expect(room.addPlayer(new FakeConn())).toBeNull();
+    const back = new FakeConn();
+    expect(room.rejoin(p1.token, back)).toBe(1);
   });
 
   it('rejoin by token resumes the same match', () => {
@@ -192,7 +199,7 @@ describe('Room reconnect', () => {
   it('forfeits to the remaining player after 30 seconds paused', () => {
     const { room, c0 } = activeRoom();
     room.removePlayer(1);
-    for (let i = 0; i < 30 * TICK_RATE + 1; i++) room.tick();
+    for (let i = 0; i < FORFEIT_TICKS + 1; i++) room.tick();
     expect(room.state.phase).toBe('match_over');
     expect(room.state.winner).toBe(0);
     expect(c0.msgs.some((m) => m.t === 'match_over' && m.winner === 0)).toBe(true);

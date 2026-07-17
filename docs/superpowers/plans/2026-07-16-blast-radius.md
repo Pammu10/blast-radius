@@ -3489,7 +3489,8 @@ git commit -m "feat(client): playable game loop with lag lab and screen flow"
 - Consumes: everything existing.
 - Produces:
   - `Room.rejoin(token: string, conn: PlayerConn): PlayerId | null` — reattaches the disconnected slot by token, unpauses, sends `rejoined {playerId, state}` to the rejoiner and `opponent_joined` to the other player.
-  - Pause semantics: a mid-match disconnect (`countdown`/`playing`/`round_over`) freezes the sim (`tick()` returns early; snapshots stop). After 30 s of pause (`FORFEIT_TICKS = 30 * TICK_RATE`) the remaining player wins by forfeit (`match_over` + event).
+  - Pause semantics: a mid-match disconnect (`countdown`/`playing`/`round_over`) freezes the sim (`tick()` returns early; snapshots stop). After 30 s of pause (`FORFEIT_TICKS`, defined in `packages/shared/src/constants.ts` as `30 * TICK_RATE`) the remaining player wins by forfeit (`match_over` + event).
+  - While a round is paused (`playing`/`round_over`), `addPlayer` refuses to fill the vacated slot and returns `null`, so the rejoin token stays valid until forfeit fires instead of being stolen by a fresh `join_room`.
   - `app.ts` routes `rejoin` to `lobby.get(code)?.rejoin(...)`.
   - Client: on socket close while in a room, retries every 2 s using the sessionStorage token; on `rejoined`, calls `game.resync(...)`.
 
@@ -3563,12 +3564,14 @@ Expected: new suite FAILS (`rejoin` is not a function; sim does not pause).
 
 - [ ] **Step 3: Implement server side**
 
-In `packages/server/src/room.ts`:
-
-Add to the constants section:
+In `packages/shared/src/constants.ts`, add next to the other tick constants:
 ```ts
-import { TICK_RATE } from '@blast/shared'; // merge into the existing import list
-const FORFEIT_TICKS = 30 * TICK_RATE;
+export const FORFEIT_TICKS = 30 * TICK_RATE; // 30 s of pause before forfeit
+```
+
+In `packages/server/src/room.ts`, import it alongside the other shared constants:
+```ts
+import { FORFEIT_TICKS } from '@blast/shared'; // merge into the existing import list
 ```
 
 Add fields:
@@ -3603,6 +3606,17 @@ Add at the top of `tick()`:
       return;
     }
 ```
+
+`addPlayer` must also refuse to fill a slot while the room is paused mid-round, so the vacated slot stays reserved for the rejoin token holder until forfeit fires:
+```ts
+  addPlayer(conn: PlayerConn): { playerId: PlayerId; token: string } | null {
+    const slot: PlayerId | null = this.conns[0] === null ? 0 : this.conns[1] === null ? 1 : null;
+    if (slot === null) return null;
+    if (this.paused && (this.state.phase === 'playing' || this.state.phase === 'round_over')) return null;
+    // ...rest of addPlayer unchanged
+  }
+```
+The pre-match countdown is excluded from the guard: nothing is at stake yet, so a fresh join there proceeds normally, same as before.
 
 Add methods:
 ```ts

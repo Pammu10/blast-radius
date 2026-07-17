@@ -21,6 +21,7 @@ export const FIRE_COOLDOWN_TICKS = 10; // 3 shots/sec at 30 Hz
 export const MAX_HP = 3;
 export const ROUNDS_TO_WIN = 5;
 export const COUNTDOWN_TICKS = 60;     // 2 s at 30 Hz
+export const FORFEIT_TICKS = 30 * TICK_RATE; // 30 s of pause before forfeit
 
 export const SPAWN_POINTS: [Vec2, Vec2] = [
   { x: 200, y: 450 },
