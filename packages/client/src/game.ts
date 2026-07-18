@@ -8,12 +8,20 @@ import { InterpolationBuffer } from './interp';
 import { Controls } from './controls';
 import { Renderer } from './render';
 import type { FrameData } from './render';
+import { sfx } from './sfx';
 
 const INTERP_DELAY_MS = 100;
 const INPUT_BUNDLE = 3;
 
+export interface MatchStats {
+  shotsFired: number;
+  hitsDealt: number;
+  roundWins: [number, number];
+}
+
 export class Game {
   onPhase: (phase: Phase, state: GameState) => void = () => {};
+  onBanner: (text: string | null) => void = () => {};
 
   private predictor: Predictor;
   private interp = new InterpolationBuffer(INTERP_DELAY_MS);
@@ -33,6 +41,9 @@ export class Game {
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private debugVisible = false;
   private lastHp: [number, number] = [MAX_HP, MAX_HP];
+  private lastRoundWins: [number, number] = [0, 0];
+  private knownProjectileIds = new Set<number>();
+  private stats: MatchStats = { shotsFired: 0, hitsDealt: 0, roundWins: [0, 0] };
   /** True while the opponent is disconnected and the server-side sim is paused (up to the forfeit window). */
   private opponentDisconnectPaused = false;
 
@@ -58,8 +69,13 @@ export class Game {
 
   setBanner(text: string | null): void {
     this.banner = text;
+    this.onBanner(text);
     if (this.bannerTimer) clearTimeout(this.bannerTimer);
     this.bannerTimer = null;
+  }
+
+  getStats(): MatchStats {
+    return this.stats;
   }
 
   /** Reset all netcode state to an authoritative server state (rejoin). */
@@ -69,8 +85,11 @@ export class Game {
     this.interp = new InterpolationBuffer(INTERP_DELAY_MS);
     this.recent = [];
     this.sentAt.clear();
-    this.banner = null;
+    this.setBanner(null);
     this.lastHp = [state.players[0].hp, state.players[1].hp];
+    this.lastRoundWins = [state.roundWins[0], state.roundWins[1]];
+    this.knownProjectileIds.clear();
+    this.stats = { shotsFired: 0, hitsDealt: 0, roundWins: [state.roundWins[0], state.roundWins[1]] };
     this.opponentDisconnectPaused = false;
   }
 
@@ -95,15 +114,24 @@ export class Game {
         else if (backlog < expectedInFlight) this.sendInterval = TICK_MS * 0.95;
         else this.sendInterval = TICK_MS;
         for (const p of msg.state.players) {
-          if (p.hp < this.lastHp[p.id]) this.renderer.addShake(10);
+          if (p.hp < this.lastHp[p.id]) {
+            this.renderer.addShake(10);
+            sfx.hit();
+            if (p.id !== this.playerId) this.stats.hitsDealt += 1;
+          }
           this.lastHp[p.id] = p.hp;
         }
+        this.stats.roundWins = [msg.state.roundWins[0], msg.state.roundWins[1]];
         this.onPhase(msg.state.phase, msg.state);
         break;
       }
       case 'round_over': {
+        this.stats.roundWins = msg.roundWins;
+        const iWonRound = msg.roundWins[this.playerId] > this.lastRoundWins[this.playerId];
+        if (iWonRound) sfx.roundWin(); else sfx.roundLose();
+        this.lastRoundWins = msg.roundWins;
         this.setBanner(`Round over   ${msg.roundWins[0]} : ${msg.roundWins[1]}`);
-        this.bannerTimer = setTimeout(() => (this.banner = null), 1800);
+        this.bannerTimer = setTimeout(() => this.setBanner(null), 1800);
         break;
       }
       case 'opponent_left':
@@ -164,6 +192,21 @@ export class Game {
     if (this.recent.length > INPUT_BUNDLE) this.recent.shift();
     this.sentAt.set(cmd.seq, performance.now());
     this.net.send({ t: 'input', inputs: [...this.recent] });
+    this.trackNewShots();
+  }
+
+  /** Diff predicted projectiles against previously-seen ids to count locally-fired shots exactly once. */
+  private trackNewShots(): void {
+    const seenNow = new Set<number>();
+    for (const proj of this.predictor.state.projectiles) {
+      if (proj.owner !== this.playerId) continue;
+      seenNow.add(proj.id);
+      if (!this.knownProjectileIds.has(proj.id)) {
+        this.stats.shotsFired += 1;
+        sfx.shoot();
+      }
+    }
+    this.knownProjectileIds = seenNow;
   }
 
   private render(now: number): void {
@@ -180,7 +223,6 @@ export class Game {
       countdownSec: authPhase === 'countdown' && interpState
         ? Math.max(1, Math.ceil(interpState.countdown / TICK_RATE))
         : null,
-      banner: this.banner,
       debug: this.debugVisible
         ? {
             ping: Math.round(this.rttMs),

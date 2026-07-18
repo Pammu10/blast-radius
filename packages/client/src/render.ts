@@ -19,16 +19,19 @@ export interface FrameData {
   interp: GameState | null;
   predicted: GameState;
   countdownSec: number | null;
-  banner: string | null;
   debug: DebugInfo | null;
 }
 
-const COLORS: [string, string] = ['#4fc3f7', '#ff8a65'];
+const COLORS: [string, string] = ['#4fd8ff', '#ff6a4d'];
+const GLOWS: [string, string] = ['rgba(79, 216, 255, 0.9)', 'rgba(255, 106, 77, 0.9)'];
+const ACCENT = '#c65bff';
 
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private shake = 0;
   private flash = 0;
+  private lastCountdownSec: number | null = null;
+  private countdownPulseAt = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     canvas.width = ARENA_W;
@@ -55,29 +58,38 @@ export class Renderer {
   draw(f: FrameData): void {
     const ctx = this.ctx;
     ctx.save();
-    ctx.fillStyle = '#101418';
+    const bgGrad = ctx.createRadialGradient(
+      ARENA_W / 2, ARENA_H / 2, 0, ARENA_W / 2, ARENA_H / 2, ARENA_W * 0.7,
+    );
+    bgGrad.addColorStop(0, '#0d1420');
+    bgGrad.addColorStop(1, '#05070a');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, ARENA_W, ARENA_H);
     if (this.shake > 0.5) {
       ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
       this.shake *= 0.88;
     }
 
-    ctx.strokeStyle = '#1c232b';
+    ctx.strokeStyle = 'rgba(120, 170, 220, 0.08)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= ARENA_W; x += 100) this.line(x, 0, x, ARENA_H);
     for (let y = 0; y <= ARENA_H; y += 100) this.line(0, y, ARENA_W, y);
 
-    ctx.fillStyle = '#2e3a45';
-    for (const o of OBSTACLES) ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#232d3a';
+    ctx.strokeStyle = 'rgba(120, 170, 220, 0.25)';
+    ctx.lineWidth = 1;
+    for (const o of OBSTACLES) {
+      ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.strokeRect(o.x + 0.5, o.y + 0.5, o.w - 1, o.h - 1);
+    }
 
     const auth = f.interp;
     if (auth) {
       for (const proj of auth.projectiles) {
-        this.circle(proj.pos, PROJECTILE_RADIUS + 2, COLORS[proj.owner] + '55');
-        this.circle(proj.pos, PROJECTILE_RADIUS, COLORS[proj.owner]);
+        this.circle(proj.pos, PROJECTILE_RADIUS, COLORS[proj.owner], GLOWS[proj.owner]);
       }
       const remote = auth.players[f.localId === 0 ? 1 : 0];
-      if (remote.alive) this.drawShip(remote.pos, remote.aimAngle, COLORS[remote.id]);
+      if (remote.alive) this.drawShip(remote.pos, remote.aimAngle, remote.id);
     }
     // Muzzle-flash prediction: our own shots render translucently from the
     // predicted state until the authoritative copy (same id) arrives.
@@ -89,7 +101,7 @@ export class Renderer {
         }
       }
     }
-    if (f.localAlive) this.drawShip(f.localPos, f.localAim, COLORS[f.localId]);
+    if (f.localAlive) this.drawShip(f.localPos, f.localAim, f.localId);
     ctx.restore();
 
     this.drawHud(f);
@@ -102,21 +114,34 @@ export class Renderer {
     this.ctx.stroke();
   }
 
-  private circle(pos: Vec2, r: number, color: string): void {
-    this.ctx.beginPath();
-    this.ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
-    this.ctx.fillStyle = color;
-    this.ctx.fill();
+  private circle(pos: Vec2, r: number, color: string, glow?: string): void {
+    const ctx = this.ctx;
+    ctx.save();
+    if (glow) {
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 14;
+    }
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
   }
 
-  private drawShip(pos: Vec2, aim: number, color: string): void {
-    this.circle(pos, PLAYER_RADIUS, color);
+  private drawShip(pos: Vec2, aim: number, id: PlayerId): void {
+    this.circle(pos, PLAYER_RADIUS, COLORS[id], GLOWS[id]);
     const ctx = this.ctx;
-    ctx.strokeStyle = '#0a0d10';
+    ctx.strokeStyle = 'rgba(5, 7, 10, 0.85)';
     ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(pos.x, pos.y);
     ctx.lineTo(pos.x + Math.cos(aim) * PLAYER_RADIUS, pos.y + Math.sin(aim) * PLAYER_RADIUS);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, PLAYER_RADIUS + 3, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
   }
 
@@ -125,28 +150,54 @@ export class Renderer {
     const hudState = f.interp ?? f.predicted;
 
     for (const id of [0, 1] as const) {
-      const x0 = id === 0 ? 30 : ARENA_W - 30 - MAX_HP * 34;
+      const dir = id === 0 ? 1 : -1;
+      const x0 = id === 0 ? 30 : ARENA_W - 30;
       for (let i = 0; i < MAX_HP; i++) {
-        ctx.fillStyle = i < hudState.players[id].hp ? COLORS[id] : '#2e3a45';
-        ctx.fillRect(x0 + i * 34, 24, 26, 10);
+        const x = x0 + dir * i * 32;
+        const w = 24;
+        const alive = i < hudState.players[id].hp;
+        ctx.save();
+        if (alive) { ctx.shadowColor = GLOWS[id]; ctx.shadowBlur = 8; }
+        ctx.fillStyle = alive ? COLORS[id] : 'rgba(255, 255, 255, 0.08)';
+        const rx = dir === 1 ? x : x - w;
+        this.roundRect(rx, 22, w, 12, 3);
+        ctx.fill();
+        ctx.restore();
       }
     }
-    ctx.fillStyle = '#e8edf2';
-    ctx.font = 'bold 36px system-ui';
+
     ctx.textAlign = 'center';
-    ctx.fillText(`${hudState.roundWins[0]}  -  ${hudState.roundWins[1]}`, ARENA_W / 2, 48);
-    ctx.font = '16px system-ui';
-    ctx.fillText(`first to ${ROUNDS_TO_WIN}`, ARENA_W / 2, 72);
+    ctx.fillStyle = '#eaf1f8';
+    ctx.font = '800 38px "Segoe UI", system-ui, sans-serif';
+    ctx.shadowColor = 'rgba(198, 91, 255, 0.5)';
+    ctx.shadowBlur = 16;
+    ctx.fillText(`${hudState.roundWins[0]}`, ARENA_W / 2 - 26, 46);
+    ctx.fillText(`${hudState.roundWins[1]}`, ARENA_W / 2 + 26, 46);
+    ctx.fillStyle = ACCENT;
+    ctx.fillText('-', ARENA_W / 2, 46);
+    ctx.shadowBlur = 0;
+    ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(234, 241, 248, 0.45)';
+    ctx.fillText(`FIRST TO ${ROUNDS_TO_WIN}`, ARENA_W / 2, 68);
 
     if (f.countdownSec !== null) {
-      ctx.font = 'bold 120px system-ui';
-      ctx.fillStyle = '#ffd54f';
-      ctx.fillText(String(f.countdownSec), ARENA_W / 2, ARENA_H / 2 - 60);
-    }
-    if (f.banner) {
-      ctx.font = 'bold 32px system-ui';
-      ctx.fillStyle = '#e8edf2';
-      ctx.fillText(f.banner, ARENA_W / 2, ARENA_H / 2 + 120);
+      if (f.countdownSec !== this.lastCountdownSec) {
+        this.lastCountdownSec = f.countdownSec;
+        this.countdownPulseAt = performance.now();
+      }
+      const t = Math.min(1, (performance.now() - this.countdownPulseAt) / 220);
+      const scale = 1.35 - 0.35 * t;
+      ctx.save();
+      ctx.translate(ARENA_W / 2, ARENA_H / 2 - 60);
+      ctx.scale(scale, scale);
+      ctx.font = '800 130px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#ffcf4f';
+      ctx.shadowColor = 'rgba(255, 207, 79, 0.6)';
+      ctx.shadowBlur = 30;
+      ctx.fillText(String(f.countdownSec), 0, 0);
+      ctx.restore();
+    } else {
+      this.lastCountdownSec = null;
     }
 
     if (f.debug) {
@@ -158,7 +209,7 @@ export class Renderer {
         this.flash *= 0.9;
       }
       ctx.textAlign = 'left';
-      ctx.font = '18px monospace';
+      ctx.font = '18px ui-monospace, monospace';
       ctx.fillStyle = '#9fb3c8';
       const lines = [
         `ping        ${f.debug.ping} ms${f.debug.lagOn ? '  (artificial lag ON)' : ''}`,
@@ -169,5 +220,16 @@ export class Renderer {
       ];
       lines.forEach((l, i) => ctx.fillText(l, 24, ARENA_H - 24 - (lines.length - 1 - i) * 24));
     }
+  }
+
+  private roundRect(x: number, y: number, w: number, h: number, r: number): void {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
   }
 }

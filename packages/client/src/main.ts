@@ -2,6 +2,7 @@ import type { PlayerId, ServerMsg } from '@blast/shared';
 import { NetClient } from './net';
 import { Game } from './game';
 import { el, showScreen } from './screens';
+import { sfx } from './sfx';
 
 const WS_URL: string =
   (import.meta.env.VITE_WS_URL as string | undefined) ??
@@ -12,14 +13,38 @@ let game: Game | null = null;
 let wantedPractice = false;
 let connected = false;
 
+function setLoading(btn: HTMLButtonElement, loading: boolean): void {
+  btn.classList.toggle('btn-loading', loading);
+  btn.disabled = loading;
+}
+
 function startGame(playerId: PlayerId): void {
   game?.stop();
   game = new Game(net, playerId, el('canvas') as HTMLCanvasElement);
+  game.onBanner = (text) => {
+    const banner = el('banner');
+    banner.textContent = text ?? '';
+    banner.classList.toggle('show', text !== null);
+  };
   game.onPhase = (phase, state) => {
     if (phase === 'match_over' && state.winner !== null) {
       if (!el('rematch').classList.contains('hidden')) return; // already shown
       const iWon = state.winner === playerId;
-      el('result').textContent = iWon ? 'VICTORY' : 'DEFEAT';
+      const result = el('result');
+      result.textContent = iWon ? 'VICTORY' : 'DEFEAT';
+      result.classList.toggle('win', iWon);
+      result.classList.toggle('lose', !iWon);
+      if (iWon) sfx.matchWin(); else sfx.matchLose();
+      const stats = game?.getStats();
+      if (stats) {
+        el('stat-rounds').textContent = `${stats.roundWins[0]}-${stats.roundWins[1]}`;
+        el('stat-shots').textContent = String(stats.shotsFired);
+        const accuracy = stats.shotsFired > 0 ? Math.round((stats.hitsDealt / stats.shotsFired) * 100) : 0;
+        el('stat-accuracy').textContent = `${accuracy}%`;
+      }
+      const rematchBtn = el('btn-rematch') as HTMLButtonElement;
+      rematchBtn.disabled = false;
+      rematchBtn.querySelector('.btn-label')!.textContent = 'Rematch';
       showScreen('rematch');
     } else if (
       (phase === 'countdown' || phase === 'playing') &&
@@ -37,9 +62,14 @@ function saveRejoin(code: string, token: string): void {
   sessionStorage.setItem('rejoin', JSON.stringify({ code, token }));
 }
 
+function clearMenuButtons(): void {
+  for (const id of ['btn-create', 'btn-practice', 'btn-join']) setLoading(el(id) as HTMLButtonElement, false);
+}
+
 function handleMsg(msg: ServerMsg): void {
   switch (msg.t) {
     case 'room_created':
+      clearMenuButtons();
       saveRejoin(msg.code, msg.token);
       if (wantedPractice) {
         startGame(msg.playerId);
@@ -52,6 +82,7 @@ function handleMsg(msg: ServerMsg): void {
       }
       break;
     case 'joined':
+      clearMenuButtons();
       saveRejoin(msg.code, msg.token);
       startGame(msg.playerId);
       break;
@@ -59,6 +90,7 @@ function handleMsg(msg: ServerMsg): void {
       showScreen('game');
       break;
     case 'error':
+      clearMenuButtons();
       el('menu-error').textContent = msg.message;
       showScreen('menu');
       // A failed rejoin (room forfeited/reaped) leaves a live Game behind:
@@ -113,22 +145,77 @@ net.onClose = () => {
   if (game) {
     if (rejoinTimer) clearTimeout(rejoinTimer);
     rejoinTimer = setTimeout(tryRejoin, 2000);
+  } else {
+    clearMenuButtons();
+    el('menu-error').textContent = 'Could not connect. Check your connection and try again.';
   }
 };
 
+document.querySelectorAll<HTMLButtonElement>('.btn, .icon-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    sfx.startMusic();
+  });
+});
+
 el('btn-create').addEventListener('click', () => {
   wantedPractice = false;
+  el('menu-error').textContent = '';
+  setLoading(el('btn-create') as HTMLButtonElement, true);
   ensureConnected(() => net.send({ t: 'create_room', vsBot: false }));
 });
 el('btn-practice').addEventListener('click', () => {
   wantedPractice = true;
+  el('menu-error').textContent = '';
+  setLoading(el('btn-practice') as HTMLButtonElement, true);
   ensureConnected(() => net.send({ t: 'create_room', vsBot: true }));
 });
 el('btn-join').addEventListener('click', () => {
   const code = (el('join-code') as HTMLInputElement).value.trim();
   if (!code) return;
   wantedPractice = false;
+  el('menu-error').textContent = '';
+  setLoading(el('btn-join') as HTMLButtonElement, true);
   ensureConnected(() => net.send({ t: 'join_room', code }));
 });
-el('btn-rematch').addEventListener('click', () => net.send({ t: 'rematch' }));
+
+el('btn-rematch').addEventListener('click', () => {
+  const btn = el('btn-rematch') as HTMLButtonElement;
+  btn.disabled = true;
+  btn.querySelector('.btn-label')!.textContent = 'Waiting for opponent…';
+  net.send({ t: 'rematch' });
+});
 el('btn-menu').addEventListener('click', () => location.reload());
+
+el('btn-cancel-lobby').addEventListener('click', () => {
+  game?.stop();
+  game = null;
+  sessionStorage.removeItem('rejoin');
+  net.close();
+  connected = false;
+  showScreen('menu');
+});
+
+el('btn-copy').addEventListener('click', () => {
+  const code = el('room-code').textContent ?? '';
+  void navigator.clipboard.writeText(code);
+  const btn = el('btn-copy');
+  btn.setAttribute('title', 'Copied!');
+  setTimeout(() => btn.setAttribute('title', 'Copy code'), 1500);
+});
+
+function setMuteIcons(muted: boolean): void {
+  el('icon-sound-on').classList.toggle('hidden', muted);
+  el('icon-sound-off').classList.toggle('hidden', !muted);
+}
+setMuteIcons(sfx.muted);
+el('btn-mute').addEventListener('click', () => {
+  sfx.setMuted(!sfx.muted);
+  setMuteIcons(sfx.muted);
+});
+
+el('btn-help').addEventListener('click', () => el('help-modal').classList.remove('hidden'));
+el('btn-help-close').addEventListener('click', () => el('help-modal').classList.add('hidden'));
+el('help-modal').addEventListener('click', (e) => {
+  if (e.target === el('help-modal')) el('help-modal').classList.add('hidden');
+});

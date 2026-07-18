@@ -4,33 +4,84 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Blast Radius</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305070a'/%3E%3Ccircle cx='13' cy='16' r='7' fill='%234fd8ff'/%3E%3Ccircle cx='22' cy='16' r='6' fill='%23ff6a4d'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
+  <div class="icon-dock">
+    <button id="btn-help" class="icon-btn" title="How to play" aria-label="How to play">
+      <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm.9 15.5h-1.8v-1.8h1.8v1.8zm1.86-7.02c-.45.66-.97 1.02-1.36 1.4-.33.32-.5.66-.5 1.22h-1.8c0-.9.3-1.5.75-1.98.4-.42.9-.75 1.24-1.24.28-.4.36-1.02-.02-1.5-.36-.46-1.08-.6-1.68-.4-.5.16-.86.56-.98 1.04l-1.74-.42c.24-1 1-1.86 2.14-2.16 1.1-.3 2.4.02 3.1.9.68.86.68 2.02.15 3.14z"/></svg>
+    </button>
+    <button id="btn-mute" class="icon-btn" title="Mute" aria-label="Toggle sound">
+      <svg id="icon-sound-on" viewBox="0 0 24 24"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2a4.5 4.5 0 0 0-2.5-4.03v8.06A4.5 4.5 0 0 0 16.5 12zm-2.5-9.77v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4-.91 7-4.49 7-8.77s-3-7.86-7-8.77z"/></svg>
+      <svg id="icon-sound-off" viewBox="0 0 24 24" class="hidden"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-3-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.11v2.06a8.99 8.99 0 0 0 3.69-1.81L18.73 21 20 19.73l-9-9L4.27 3zM12 4l-1.88 1.88L12 7.76V4z"/></svg>
+    </button>
+  </div>
+
   <div id="menu" class="screen">
-    <h1>BLAST RADIUS</h1>
-    <button id="btn-create">Create Room</button>
-    <button id="btn-practice">Practice vs Bot</button>
-    <div class="join-row">
-      <input id="join-code" placeholder="TIGER-MANGO" autocapitalize="characters" autocomplete="off">
-      <button id="btn-join">Join</button>
+    <div class="brand">
+      <h1 class="title">BLAST<span>&nbsp;RADIUS</span></h1>
+      <p class="tagline">Arena Duel</p>
     </div>
-    <p id="menu-error" class="error"></p>
+    <div class="panel">
+      <div class="btn-row">
+        <button id="btn-create" class="btn btn-primary"><span class="btn-label">Create Room</span></button>
+        <button id="btn-practice" class="btn"><span class="btn-label">Practice vs Bot</span></button>
+      </div>
+      <div class="divider">or join a friend</div>
+      <div class="join-row">
+        <input id="join-code" class="code-input" placeholder="TIGER-MANGO" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <button id="btn-join" class="btn"><span class="btn-label">Join</span></button>
+      </div>
+    </div>
+    <p id="menu-error" class="alert"></p>
   </div>
+
   <div id="lobby" class="screen hidden">
-    <h2>Room code</h2>
-    <div id="room-code" class="code"></div>
-    <p>Share this code with your opponent. The match starts when they join.</p>
+    <h2 class="heading">Room Code</h2>
+    <div class="panel code-panel">
+      <div class="code-display">
+        <div id="room-code" class="code"></div>
+        <button id="btn-copy" class="icon-btn" title="Copy code" aria-label="Copy room code">
+          <svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>
+        </button>
+      </div>
+      <p class="hint">Share this code with your opponent. The match starts the moment they join.</p>
+      <div class="waiting-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp;waiting for opponent</div>
+    </div>
+    <button id="btn-cancel-lobby" class="btn btn-ghost btn-sm"><span class="btn-label">Cancel</span></button>
   </div>
+
   <div id="game" class="screen hidden">
     <canvas id="canvas"></canvas>
-    <div id="banner" class="hidden"></div>
+    <div id="banner" class="status-toast"></div>
+    <p class="corner-hint">Press <kbd>`</kbd> for the netcode debug overlay</p>
   </div>
+
   <div id="rematch" class="screen hidden">
-    <h2 id="result"></h2>
-    <button id="btn-rematch">Rematch</button>
-    <button id="btn-menu">Back to Menu</button>
+    <h2 id="result" class="result"></h2>
+    <div class="stat-row">
+      <div class="stat"><span id="stat-rounds" class="stat-value">0-0</span><span class="stat-label">Rounds</span></div>
+      <div class="stat"><span id="stat-shots" class="stat-value">0</span><span class="stat-label">Shots Fired</span></div>
+      <div class="stat"><span id="stat-accuracy" class="stat-value">0%</span><span class="stat-label">Accuracy</span></div>
+    </div>
+    <div class="btn-row">
+      <button id="btn-rematch" class="btn btn-primary"><span class="btn-label">Rematch</span></button>
+      <button id="btn-menu" class="btn btn-ghost"><span class="btn-label">Back to Menu</span></button>
+    </div>
   </div>
+
+  <div id="help-modal" class="modal-overlay hidden">
+    <div class="panel modal">
+      <h2 class="heading">How to Play</h2>
+      <div class="kbd-row"><span class="label">Move</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrows</span></div>
+      <div class="kbd-row"><span class="label">Aim</span><span>Mouse</span></div>
+      <div class="kbd-row"><span class="label">Fire</span><span>Click / hold</span></div>
+      <div class="kbd-row"><span class="label">Win</span><span>First to 5 rounds</span></div>
+      <button id="btn-help-close" class="btn btn-ghost btn-sm"><span class="btn-label">Got it</span></button>
+    </div>
+  </div>
+
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
